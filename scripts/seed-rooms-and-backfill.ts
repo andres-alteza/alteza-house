@@ -1,7 +1,8 @@
 /**
  * Creates the 12 rooms, fills the contract text of both houses, and links the current contracts to their rooms.
- * Safe to run again: it fills blanks and applies the listed guardian ID corrections. It never changes other text,
- * prices or statuses already in the database.
+ * Safe to run again: it fills blanks, sets the two contract switches of each house to the seed values, and applies the
+ * listed guardian ID corrections. It never changes other text, prices or statuses already in the database.
+ * Without --apply it is a dry run: it shows the changes and writes nothing.
  *
  *   npx tsx scripts/seed-rooms-and-backfill.ts --dry-run --private-data rooms-seed-private.json
  *   npx tsx scripts/seed-rooms-and-backfill.ts --apply   --private-data rooms-seed-private.json
@@ -59,9 +60,9 @@ export async function seedRooms(options: {
   const tenants = await getCollection("tenants")
   const settings = await getCollection<SettingsDoc>("settings")
 
-  /** Logs field names only, because values can be personal data. */
+  /** Logs field names, and the value only of switches, because text can be personal data. */
   const fill = async (name: string, label: string, _id: ObjectId, fields: Fields) => {
-    const names = Object.keys(fields)
+    const names = Object.entries(fields).map(([key, value]) => (typeof value === "boolean" ? `${key}=${value}` : key))
     if (names.length === 0) {
       log(`ok       ${label}`)
       return
@@ -108,7 +109,13 @@ export async function seedRooms(options: {
   }
 
   for (const { seed, house } of plan) {
-    await fill("houses", `house ${house.name}`, house._id, blankFields(house, seed.fields))
+    // A house saved from Casas already has both switches as false, so these are set even when they are not blank.
+    const { prohibitCigaretteInClause15, guarantorUsesTenantName } = seed.fields
+    const switches = Object.entries({ prohibitCigaretteInClause15, guarantorUsesTenantName })
+    await fill("houses", `house ${house.name}`, house._id, {
+      ...blankFields(house, seed.fields),
+      ...Object.fromEntries(switches.filter(([key, value]) => house[key] !== value)),
+    })
 
     for (const { contractId, ...roomFields } of seed.rooms) {
       const houseId = house._id.toString()
@@ -183,10 +190,16 @@ export async function seedRooms(options: {
   return { changes, warnings }
 }
 
+/** Only --apply writes. */
+export function shouldApply(args: string[]) {
+  const apply = args.includes("--apply")
+  if (apply && args.includes("--dry-run")) throw new Error("Use only one of --dry-run or --apply")
+  return apply
+}
+
 async function main() {
   const args = process.argv.slice(2)
-  const apply = args.includes("--apply")
-  if (apply === args.includes("--dry-run")) throw new Error("Use exactly one of --dry-run or --apply")
+  const apply = shouldApply(args)
   const fileIndex = args.indexOf("--private-data")
   const privateData = fileIndex >= 0 ? JSON.parse(readFileSync(args[fileIndex + 1], "utf8")) : undefined
 

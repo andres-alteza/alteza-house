@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { ObjectId } from "mongodb"
 import { SEED_HOUSES } from "../scripts/rooms-seed-data"
-import { seedRooms } from "../scripts/seed-rooms-and-backfill"
+import { seedRooms, shouldApply } from "../scripts/seed-rooms-and-backfill"
 import { SETTINGS_ID } from "./app-settings"
 import { memoryCollections, type MemoryDoc } from "./memory-collections"
 import { setCollectionGetterForTests } from "./mongodb"
@@ -11,8 +11,8 @@ test("seed: the dry run writes nothing, and a second run changes nothing", async
   const contractIds = SEED_HOUSES.flatMap((house) => house.rooms.map((room) => room.contractId))
   const db: Record<string, MemoryDoc[]> = {
     houses: [
-      { _id: new ObjectId(), name: "15 de Mayo", address: "Carrera 1" },
-      { _id: new ObjectId(), name: "Altos de Canapro", address: "Carrera 2", city: "Ciudad escrita a mano" },
+      { _id: new ObjectId(), name: "15 de Mayo", address: "Carrera 1", prohibitCigaretteInClause15: false, guarantorUsesTenantName: false },
+      { _id: new ObjectId(), name: "Altos de Canapro", address: "Carrera 2", city: "Ciudad escrita a mano", prohibitCigaretteInClause15: false, guarantorUsesTenantName: false },
     ],
     rooms: [],
     tenants: contractIds.map(() => ({ _id: new ObjectId(), guardianIdNumber: "123" })),
@@ -45,9 +45,19 @@ test("seed: the dry run writes nothing, and a second run changes nothing", async
   const dryRun = await run(false)
   assert.equal(JSON.stringify(db), before)
 
+  assert.ok(lines.some((line) => line.includes("house 15 de Mayo") && line.includes("prohibitCigaretteInClause15=true")))
+  assert.ok(lines.some((line) => line.includes("Canapro") && line.includes("guarantorUsesTenantName=true")))
+
   const first = await run(true)
   assert.equal(first.changes, dryRun.changes)
   assert.equal(db.rooms.length, 12)
+  assert.deepEqual(
+    db.houses.map((house) => [house.prohibitCigaretteInClause15, house.guarantorUsesTenantName]),
+    [
+      [true, false],
+      [false, true],
+    ]
+  )
   assert.equal(db.houses[1].city, "Ciudad escrita a mano")
   assert.match(db.settings[0].legalRepresentativeAddress, /Edificio Ventus/)
   assert.equal(db.contracts[11].roomNumber, 8)
@@ -71,4 +81,12 @@ test("seed: the dry run writes nothing, and a second run changes nothing", async
   const afterFirst = JSON.stringify(db)
   assert.equal((await run(true)).changes, 0)
   assert.equal(JSON.stringify(db), afterFirst)
+})
+
+test("seed: only --apply writes, and no option is a dry run", () => {
+  assert.equal(shouldApply([]), false)
+  assert.equal(shouldApply(["--private-data", "file.json"]), false)
+  assert.equal(shouldApply(["--dry-run"]), false)
+  assert.equal(shouldApply(["--apply"]), true)
+  assert.throws(() => shouldApply(["--apply", "--dry-run"]))
 })
