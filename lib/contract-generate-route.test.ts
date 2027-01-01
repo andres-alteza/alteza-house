@@ -15,6 +15,7 @@ import { contractFixtures } from "./contract-fixtures"
 import { memoryCollections, type MemoryDoc } from "./memory-collections"
 import { pdfBytes, startMockS3 } from "./mock-s3-server"
 import { setCollectionGetterForTests } from "./mongodb"
+import { readPdf } from "./read-pdf"
 import { buildContractObjectKey, resetS3Client } from "./s3"
 
 const admin: AuthenticatedUser = { uid: "admin", email: "admin@test.local", role: "admin" }
@@ -97,7 +98,6 @@ function renewal(index: number, changes: Record<string, unknown> = {}) {
     startDate: "2027-03-01",
     endDate: "2027-08-31",
     monthlyPrice: db.rooms[index].defaultMonthlyPrice,
-    durationLabel: "6 meses",
     signingDate: "2027-03-01",
     ...changes,
   }
@@ -111,6 +111,12 @@ async function generate(...contracts: unknown[]) {
 async function storedPdf(objectKey: string) {
   const response = await fetch(`${mockS3.endpoint}/${BUCKET}/${objectKey}`)
   return Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString()
+}
+
+async function storedPdfText(objectKey: string) {
+  const response = await fetch(`${mockS3.endpoint}/${BUCKET}/${objectKey}`)
+  const pages = await readPdf(new Uint8Array(await response.arrayBuffer()))
+  return pages.map((page) => page.text).join(" ").replace(/\s+/g, " ")
 }
 
 test("renews one room, next to the approved contract, and the tenant signs and the admin approves it", async () => {
@@ -234,6 +240,51 @@ test("a PDF can be regenerated only while the generated contract is not signed",
 
   const uploaded = await regenerateContract(request("POST"), params(db.contracts[0]._id))
   assert.equal(uploaded.status, 400)
+})
+
+test("a regenerated PDF states the new dates, their real duration and the new signing date", async () => {
+  const { body } = await generate(renewal(0))
+  assert.match(await storedPdfText(body[0].pdfUrl), /6 meses contados a partir del 01 de marzo de 2027/)
+
+  const changes = { endDate: "2027-05-31", signingDate: "2027-02-20" }
+  assert.equal((await updateContract(request("PUT", changes), params(body[0].id))).status, 200)
+  const again = await regenerateContract(request("POST"), params(body[0].id))
+  const text = await storedPdfText((await again.json()).pdfUrl)
+  assert.match(text, /Duración del contrato 3 meses/)
+  assert.match(text, /3 meses contados a partir del 01 de marzo de 2027/)
+  assert.match(text, /terminará el día 31 de mayo de 2027/)
+  assert.match(text, /a los 20 de febrero de 2027/)
+  assert.ok(!text.includes("6 meses contados"))
+})
+
+test("when the new contract cannot be saved, the old contract and the tenant stay untouched", async (t) => {
+  const tenantId = new ObjectId()
+  db.tenants.push({ ...db.tenants[0], _id: tenantId, email: "nueva@example.com", guardianCity: "" })
+  db.contracts[0].endDate = "2090-03-31"
+  const before = JSON.stringify([db.contracts, db.tenants])
+
+  const getCollection = memoryCollections(db)
+  setCollectionGetterForTests((async (name: string) => {
+    const collection = (await getCollection(name)) as object
+    const insertMany = async () => {
+      throw new Error("insert failed")
+    }
+    return name === "contracts" ? { ...collection, insertMany } : collection
+  }) as never)
+  t.after(() => setCollectionGetterForTests(null))
+
+  const row = renewal(0, {
+    tenantId: tenantId.toString(),
+    startDate: "2090-01-01",
+    endDate: "2090-06-30",
+    guardianCity: "Paipa",
+    endCurrentContract: true,
+  })
+  await generate(row).then(
+    ({ status }) => assert.ok(status >= 500),
+    (error) => assert.match(error.message, /insert failed/)
+  )
+  assert.equal(JSON.stringify([db.contracts, db.tenants]), before)
 })
 
 test("a contract added by hand also respects the room's dates", async () => {

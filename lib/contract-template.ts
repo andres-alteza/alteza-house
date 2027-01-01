@@ -1,3 +1,4 @@
+import { contractDuration } from "@/lib/contract-helpers"
 import { formatLegalIdNumber, idTypeLegalName } from "@/lib/id-types"
 import { formatLegalDate, formatPesos, pesosInWords } from "@/lib/spanish-number-words"
 import type { House, Room, Settings, Tenant } from "@/lib/types"
@@ -8,7 +9,6 @@ export type ContractTerms = {
   startDate: string
   endDate: string
   monthlyPrice: number
-  durationLabel: string
   signingDate: string
 }
 
@@ -48,6 +48,7 @@ export function buildContractBlocks({ settings, house, room, tenant, terms }: Co
   const words = `${pesosInWords(terms.monthlyPrice)} moneda corriente`
   const priceWords = words[0].toUpperCase() + words.slice(1)
   const price = formatPesos(terms.monthlyPrice)
+  const duration = contractDuration(terms.startDate, terms.endDate)
   const startDate = formatLegalDate(terms.startDate)
   const endDate = formatLegalDate(terms.endDate)
   const landlordId = formatLegalIdNumber("CC", settings.legalRepresentativeId)
@@ -97,7 +98,7 @@ export function buildContractBlocks({ settings, house, room, tenant, terms }: Co
       kind: "table",
       title: "TÉRMINOS DEL CONTRATO",
       rows: [
-        ["Duración del contrato", terms.durationLabel],
+        ["Duración del contrato", duration],
         ["Fecha de inicio del contrato", startDate],
         ["Fecha de terminación del contrato", endDate],
       ],
@@ -139,7 +140,7 @@ export function buildContractBlocks({ settings, house, room, tenant, terms }: Co
     ),
 
     clause("VIGENCIA"),
-    text(`La vigencia del presente contrato será de ${terms.durationLabel} contados a partir del ${startDate}.`),
+    text(`La vigencia del presente contrato será de ${duration} contados a partir del ${startDate}.`),
     text(
       `PARÁGRAFO: Las partes acuerdan que el término del contrato de arrendamiento NO se prorrogará automáticamente y su vigencia terminará el día ${endDate}.`
     ),
@@ -176,7 +177,7 @@ export function buildContractBlocks({ settings, house, room, tenant, terms }: Co
     ),
     ...numbered(
       [
-        house.commonInventoryText.replaceAll(KITCHEN_PLACEHOLDER, room.kitchenText),
+        house.commonInventoryText.replaceAll(KITCHEN_PLACEHOLDER, () => room.kitchenText),
         house.commonInventoryItem2Text,
       ].filter(Boolean)
     ),

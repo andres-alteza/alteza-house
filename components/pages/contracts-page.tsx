@@ -53,12 +53,14 @@ export function ContractsPage() {
     tenantId: string
     startDate: string
     endDate: string
+    signingDate: string
     monthlyPrice: string
     status: Contract["status"]
   }>({
     tenantId: "",
     startDate: "",
     endDate: "",
+    signingDate: "",
     monthlyPrice: "",
     status: "ready_to_sign",
   })
@@ -123,6 +125,7 @@ export function ContractsPage() {
       tenantId: contract.tenantId,
       startDate: contract.startDate,
       endDate: contract.endDate,
+      signingDate: contract.signingDate ?? "",
       monthlyPrice: String(contract.monthlyPrice),
       status: contract.status,
     })
@@ -170,6 +173,7 @@ export function ContractsPage() {
         tenantId: current.tenantId,
         startDate: current.startDate,
         endDate: current.endDate,
+        signingDate: current.signingDate ?? "",
         monthlyPrice: String(current.monthlyPrice),
         status: current.status,
       })
@@ -208,6 +212,7 @@ export function ContractsPage() {
         tenantName: tenant?.name || selectedContract.tenantName,
         startDate: detailFormData.startDate,
         endDate: detailFormData.endDate,
+        signingDate: detailFormData.signingDate || undefined,
         monthlyPrice: Number(detailFormData.monthlyPrice),
         status: detailFormData.status,
       })
@@ -592,7 +597,11 @@ export function ContractsPage() {
                       type="date"
                       value={detailFormData.startDate}
                       onChange={(e) =>
-                        setDetailFormData((prev) => ({ ...prev, startDate: e.target.value }))
+                        setDetailFormData((prev) => ({
+                          ...prev,
+                          startDate: e.target.value,
+                          signingDate: selectedContract.generatedAt ? e.target.value : "",
+                        }))
                       }
                       required
                       className={inputClass}
@@ -613,27 +622,44 @@ export function ContractsPage() {
                       className={inputClass}
                     />
                   </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="contractStatus" className="text-sm font-medium text-card-foreground">
-                    {t("contracts.status")}
-                  </label>
-                  <select
-                    id="contractStatus"
-                    value={detailFormData.status}
-                    onChange={(e) =>
-                      setDetailFormData((prev) => ({
-                        ...prev,
-                        status: e.target.value as Contract["status"],
-                      }))
-                    }
-                    className={`${inputClass} w-full sm:max-w-xs`}
-                  >
-                    <option value="ready_to_sign">{t("contracts.status.readyToSign")}</option>
-                    <option value="signed">{t("contracts.status.signed")}</option>
-                    <option value="approved">{t("contracts.status.approved")}</option>
-                    <option value="finished">{t("contracts.status.finished")}</option>
-                  </select>
+                  {selectedContract.generatedAt && (
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="detailContractSigning" className="text-sm font-medium text-card-foreground">
+                        {t("generate.signingDate")} <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        id="detailContractSigning"
+                        type="date"
+                        value={detailFormData.signingDate}
+                        onChange={(e) =>
+                          setDetailFormData((prev) => ({ ...prev, signingDate: e.target.value }))
+                        }
+                        required
+                        className={inputClass}
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="contractStatus" className="text-sm font-medium text-card-foreground">
+                      {t("contracts.status")}
+                    </label>
+                    <select
+                      id="contractStatus"
+                      value={detailFormData.status}
+                      onChange={(e) =>
+                        setDetailFormData((prev) => ({
+                          ...prev,
+                          status: e.target.value as Contract["status"],
+                        }))
+                      }
+                      className={inputClass}
+                    >
+                      <option value="ready_to_sign">{t("contracts.status.readyToSign")}</option>
+                      <option value="signed">{t("contracts.status.signed")}</option>
+                      <option value="approved">{t("contracts.status.approved")}</option>
+                      <option value="finished">{t("contracts.status.finished")}</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="flex border-t border-border pt-4 sm:justify-end">
                   <button

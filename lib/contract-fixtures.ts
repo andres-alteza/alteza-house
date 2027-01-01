@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs"
 import { SEED_HOUSES } from "@/scripts/rooms-seed-data"
-import { suggestDurationLabel } from "@/lib/contract-helpers"
 import { DEFAULT_SETTINGS } from "@/lib/default-settings"
 import type { ContractPdfData } from "@/lib/contract-template"
 
@@ -65,7 +64,6 @@ export function contractFixtures(): ContractPdfData[] {
           endDate,
           signingDate,
           monthlyPrice: room.defaultMonthlyPrice,
-          durationLabel: suggestDurationLabel(startDate, endDate),
         },
       }
     })

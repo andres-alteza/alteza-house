@@ -19,7 +19,6 @@ export function serializeContract(doc: any): Contract {
     houseName: doc.houseName ?? "",
     roomId: doc.roomId ?? "",
     roomNumber: doc.roomNumber,
-    durationLabel: doc.durationLabel ?? "",
     signingDate: doc.signingDate ?? "",
     generatedAt: toIsoDateString(doc.generatedAt),
   }

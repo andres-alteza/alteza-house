@@ -39,8 +39,7 @@ export const POST = withAuth(
         startDate: contract.startDate,
         endDate: contract.endDate,
         monthlyPrice: contract.monthlyPrice,
-        durationLabel: contract.durationLabel,
-        signingDate: contract.signingDate,
+        signingDate: contract.signingDate || contract.startDate,
       },
     }
     if (findMissingContractData(data).length > 0) {

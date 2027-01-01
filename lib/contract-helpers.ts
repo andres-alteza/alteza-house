@@ -1,4 +1,4 @@
-import { firstOwedMonth, monthIndex, parseYearMonth } from "@/lib/payment-periods"
+import { firstOwedMonth } from "@/lib/payment-periods"
 import type { Contract } from "@/lib/types"
 
 const CONTRACT_MONTHS = 6
@@ -16,14 +16,25 @@ export function suggestContractEndDate(startDate: string) {
   return new Date(Date.UTC(first.year, first.month - 1 + CONTRACT_MONTHS, 0)).toISOString().slice(0, 10)
 }
 
-/** "6 meses": the months of rent between both dates. */
-export function suggestDurationLabel(startDate: string, endDate: string) {
-  const first = firstOwedMonth(startDate)
-  const last = parseYearMonth(endDate)
-  if (!first || !last) return ""
-  const months = monthIndex(last) - monthIndex(first) + 1
-  if (months < 1) return ""
-  return months === 1 ? "1 mes" : `${months} meses`
+/** The exact time between both dates, counting both days: "6 meses", or "2 meses y 15 días". */
+export function contractDuration(startDate: string, endDate: string) {
+  if (!startDate || !endDate || endDate < startDate) return ""
+  const [year, month, day] = startDate.split("-").map(Number)
+  const dayAfterEnd = addDays(endDate, 1)
+  /** The same day some months later, or the last day of a shorter month. */
+  const monthsLater = (count: number) => {
+    const lastDay = new Date(Date.UTC(year, month + count, 0)).getUTCDate()
+    return new Date(Date.UTC(year, month - 1 + count, Math.min(day, lastDay))).toISOString().slice(0, 10)
+  }
+  let months = 0
+  while (monthsLater(months + 1) <= dayAfterEnd) months += 1
+  const days = (Date.parse(dayAfterEnd) - Date.parse(monthsLater(months))) / 86_400_000
+  return [
+    months > 0 && (months === 1 ? "1 mes" : `${months} meses`),
+    days > 0 && (days === 1 ? "1 día" : `${days} días`),
+  ]
+    .filter(Boolean)
+    .join(" y ")
 }
 
 /** The contract that says who lives in the room now: the latest one that is not finished. */

@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { FormField, inputClass } from "@/components/form-field"
 import { EMPTY_TENANT, TenantFormFields } from "@/components/tenant-form-fields"
 import { api } from "@/lib/api-client"
-import { addDays, currentRoomContract, suggestContractEndDate, suggestDurationLabel } from "@/lib/contract-helpers"
+import { addDays, contractDuration, currentRoomContract, suggestContractEndDate } from "@/lib/contract-helpers"
 import { useI18n } from "@/lib/i18n-context"
 import type { Contract, GenerateContractError, Room, Tenant } from "@/lib/types"
 
@@ -43,7 +43,6 @@ export function SingleContractForm({
       monthlyPrice: String(room?.defaultMonthlyPrice ?? contract?.monthlyPrice ?? ""),
       startDate,
       endDate,
-      durationLabel: suggestDurationLabel(startDate, endDate),
       signingDate: startDate,
       endCurrentContract: false,
     }
@@ -235,9 +234,7 @@ export function SingleContractForm({
             type="date"
             onChange={(e) => {
               const startDate = e.target.value
-              const endDate = suggestContractEndDate(startDate)
-              const durationLabel = suggestDurationLabel(startDate, endDate)
-              update({ startDate, endDate, durationLabel, signingDate: startDate })
+              update({ startDate, endDate: suggestContractEndDate(startDate), signingDate: startDate })
             }}
           />
         </FormField>
@@ -245,9 +242,7 @@ export function SingleContractForm({
           <input
             {...inputProps("endDate")}
             type="date"
-            onChange={(e) =>
-              update({ endDate: e.target.value, durationLabel: suggestDurationLabel(form.startDate, e.target.value) })
-            }
+            onChange={(e) => update({ endDate: e.target.value })}
           />
         </FormField>
         {canEndEarly && (
@@ -266,11 +261,13 @@ export function SingleContractForm({
             </span>
           </label>
         )}
-        <FormField {...fieldProps("durationLabel", t("generate.duration"))}>
+        <FormField id="single-duration" label={t("generate.duration")}>
           <input
-            {...inputProps("durationLabel")}
+            id="single-duration"
             type="text"
-            onChange={(e) => update({ durationLabel: e.target.value })}
+            value={contractDuration(form.startDate, form.endDate)}
+            readOnly
+            className={`${inputClass} bg-muted`}
           />
         </FormField>
         <FormField {...fieldProps("signingDate", t("generate.signingDate"))}>

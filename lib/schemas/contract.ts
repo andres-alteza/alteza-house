@@ -24,7 +24,6 @@ const generateContractSchema = z.object({
   startDate: dateSchema,
   endDate: dateSchema,
   monthlyPrice: z.number().int().positive(),
-  durationLabel: z.string().trim().min(1),
   signingDate: dateSchema,
   guardianIdIssuePlace: z.string().trim().optional(),
   guardianCity: z.string().trim().optional(),
@@ -42,6 +41,7 @@ export const updateContractSchema = createContractSchema
   .omit({ roomId: true })
   .partial()
   .extend({
+    signingDate: dateSchema.optional(),
     status: contractStatusSchema.optional(),
     pdfUrl: z.string().trim().optional(),
     signedPdfUrl: z.string().trim().optional(),

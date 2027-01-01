@@ -105,7 +105,6 @@ export const POST = withAuth(
         startDate: data.terms.startDate,
         endDate: data.terms.endDate,
         monthlyPrice: data.terms.monthlyPrice,
-        durationLabel: data.terms.durationLabel,
         signingDate: data.terms.signingDate,
         status: "ready_to_sign",
         pdfUrl: await uploadContractPdf(_id.toString(), data),
@@ -114,6 +113,9 @@ export const POST = withAuth(
         createdAt: now,
       }))
     )
+
+    // The new contracts go first: if they cannot be saved, the tenants and the contracts they replace stay as they were.
+    await contractsCol.insertMany(contracts)
 
     for (const { data, guardian, endingContractId } of prepared) {
       await tenantsCol.updateOne({ _id: new ObjectId(data.tenant.id) }, { $set: { ...guardian, updatedAt: now } })
@@ -127,8 +129,6 @@ export const POST = withAuth(
         )
       }
     }
-    await contractsCol.insertMany(contracts)
-
     return NextResponse.json(contracts.map(serializeContract), { status: 201 })
   },
   { adminOnly: true }

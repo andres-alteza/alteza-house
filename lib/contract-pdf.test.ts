@@ -2,31 +2,15 @@ import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
-import { inflateSync } from "node:zlib"
-import { PDFArray, PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib"
+import { PDFDocument, StandardFonts } from "pdf-lib"
 import { contractFixtures } from "./contract-fixtures"
 import { formatLegalIdNumber } from "./id-types"
 import { renderContractPdf } from "./contract-pdf"
+import { contractDuration } from "./contract-helpers"
 import { buildContractBlocks } from "./contract-template"
+import { readPdf } from "./read-pdf"
 import { createPdfTextSanitizer } from "./report-format"
 import { formatLegalDate, formatPesos } from "./spanish-number-words"
-
-/** Reads back the text drawn on each page, and how many images the page uses. */
-async function readPdf(bytes: Uint8Array) {
-  const pdf = await PDFDocument.load(bytes)
-  return pdf.getPages().map((page) => {
-    const contents = page.node.Contents()
-    const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => pdf.context.lookup(ref)) : [contents]
-    const code = streams
-      .map((stream) => inflateSync((stream as PDFRawStream).getContents()).toString("latin1"))
-      .join("\n")
-    const text = [...code.matchAll(/<([0-9A-F]+)> Tj/g)]
-      .map((match) => new TextDecoder("windows-1252").decode(Buffer.from(match[1], "hex")))
-      .join(" ")
-    const images = page.node.Resources()?.lookup(PDFName.of("XObject"))
-    return { text, imageCount: images ? [...code.matchAll(/ Do\b/g)].length : 0 }
-  })
-}
 
 const PRICE_WORDS: Record<number, string> = {
   355000: "Trescientos cincuenta y cinco mil",
@@ -95,7 +79,7 @@ for (const data of fixtures) {
 
     includes(`HABITACIÓN N°${room.number}`)
     includes(`${PRICE_WORDS[terms.monthlyPrice]} pesos moneda corriente (${formatPesos(terms.monthlyPrice)})`)
-    includes(`${terms.durationLabel} contados a partir del ${formatLegalDate(terms.startDate)}`)
+    includes(`${contractDuration(terms.startDate, terms.endDate)} contados a partir del ${formatLegalDate(terms.startDate)}`)
     includes(`terminará el día ${formatLegalDate(terms.endDate)}`)
     includes(tenant.parentName)
     includes(formatLegalIdNumber(tenant.guardianTypeId, tenant.guardianIdNumber))
@@ -142,4 +126,11 @@ test("every character of the contract text exists in the PDF font", async () => 
       if ("text" in block) assert.equal(clean(block.text).replace(/\s+/g, " "), block.text.replace(/\s+/g, " "))
     }
   }
+})
+
+test("the kitchen text is printed as typed, even with dollar signs", () => {
+  const data = fixtures.find(({ room }) => room.kitchenText)!
+  const kitchenText = "estufa de $& y $$ con $' incluida"
+  const text = JSON.stringify(buildContractBlocks({ ...data, room: { ...data.room, kitchenText } }))
+  assert.ok(text.includes(`haciendo salvedad de que ${kitchenText} Un lavaplatos`))
 })

@@ -67,7 +67,6 @@ export interface Contract {
   houseName?: string
   roomId?: string
   roomNumber?: number
-  durationLabel?: string
   signingDate?: string
   generatedAt?: string
 }
@@ -133,7 +132,6 @@ export type GenerateContractInput = {
   startDate: string
   endDate: string
   monthlyPrice: number
-  durationLabel: string
   signingDate: string
   guardianIdIssuePlace?: string
   guardianCity?: string
@@ -152,7 +150,7 @@ export type GenerateContractError = {
 export type UpdateContractInput = Partial<
   Pick<
     Contract,
-    "tenantId" | "tenantName" | "startDate" | "endDate" | "monthlyPrice" | "status" | "pdfUrl" | "signedPdfUrl"
+    "tenantId" | "tenantName" | "startDate" | "endDate" | "signingDate" | "monthlyPrice" | "status" | "pdfUrl" | "signedPdfUrl"
   >
 >
 

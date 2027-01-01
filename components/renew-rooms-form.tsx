@@ -5,11 +5,11 @@ import { FileText, X } from "lucide-react"
 import { toast } from "sonner"
 import { FormField, inputClass } from "@/components/form-field"
 import { api } from "@/lib/api-client"
-import { addDays, currentRoomContract, suggestContractEndDate, suggestDurationLabel } from "@/lib/contract-helpers"
+import { addDays, contractDuration, currentRoomContract, suggestContractEndDate } from "@/lib/contract-helpers"
 import { useI18n } from "@/lib/i18n-context"
 import type { Contract, GenerateContractError, Room, Tenant } from "@/lib/types"
 
-type Dates = { startDate: string; endDate: string; durationLabel: string; signingDate: string }
+type Dates = { startDate: string; endDate: string; signingDate: string }
 
 type Row = Dates & {
   room: Room
@@ -25,7 +25,7 @@ type Row = Dates & {
 }
 
 function datesFrom(startDate: string, endDate = suggestContractEndDate(startDate)): Dates {
-  return { startDate, endDate, durationLabel: suggestDurationLabel(startDate, endDate), signingDate: startDate }
+  return { startDate, endDate, signingDate: startDate }
 }
 
 function buildRows(rooms: Room[], tenants: Tenant[], contracts: Contract[]): Row[] {
@@ -86,7 +86,6 @@ export function RenewRoomsForm({ rooms, tenants, contracts, onGenerated, onCance
           startDate: row.startDate,
           endDate: row.endDate,
           monthlyPrice: Number(row.monthlyPrice),
-          durationLabel: row.durationLabel,
           signingDate: row.signingDate,
           guardianIdIssuePlace: row.guardianIdIssuePlace || undefined,
           guardianCity: row.guardianCity || undefined,
@@ -148,13 +147,7 @@ export function RenewRoomsForm({ rooms, tenants, contracts, onGenerated, onCance
               id="renewEnd"
               type="date"
               value={shared.endDate}
-              onChange={(e) =>
-                setShared({
-                  ...shared,
-                  endDate: e.target.value,
-                  durationLabel: suggestDurationLabel(shared.startDate, e.target.value),
-                })
-              }
+              onChange={(e) => setShared({ ...shared, endDate: e.target.value })}
               className={inputClass}
             />
           </FormField>
@@ -162,9 +155,9 @@ export function RenewRoomsForm({ rooms, tenants, contracts, onGenerated, onCance
             <input
               id="renewDuration"
               type="text"
-              value={shared.durationLabel}
-              onChange={(e) => setShared({ ...shared, durationLabel: e.target.value })}
-              className={inputClass}
+              value={contractDuration(shared.startDate, shared.endDate)}
+              readOnly
+              className={`${inputClass} bg-muted`}
             />
           </FormField>
           <FormField id="renewSigning" label={t("generate.signingDate")}>
@@ -221,7 +214,7 @@ export function RenewRoomsForm({ rooms, tenants, contracts, onGenerated, onCance
             : isReady
               ? { label: t("generate.ready"), className: "bg-success/10 text-success" }
               : { label: t("generate.missingData"), className: "bg-warning/10 text-warning" }
-          const rowError = errors.roomId ?? errors.tenantId ?? (errors.startDate || errors.endDate ? "" : errors.durationLabel ?? errors.signingDate)
+          const rowError = errors.roomId ?? errors.tenantId ?? (errors.startDate || errors.endDate ? "" : errors.signingDate)
 
           return (
             <div key={room.id} className="flex items-start gap-3 border-b border-border/50 px-3 py-3 last:border-b-0">
@@ -271,9 +264,7 @@ export function RenewRoomsForm({ rooms, tenants, contracts, onGenerated, onCance
                       label={t("contracts.endDate")}
                       value={row.endDate}
                       error={errors.endDate}
-                      onChange={(endDate) =>
-                        updateRow(row, { endDate, durationLabel: suggestDurationLabel(row.startDate, endDate) })
-                      }
+                      onChange={(endDate) => updateRow(row, { endDate })}
                     />
                   </div>
                   <div className="justify-self-end lg:justify-self-start lg:pt-2">
