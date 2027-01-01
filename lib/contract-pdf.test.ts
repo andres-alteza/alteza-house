@@ -100,6 +100,7 @@ for (const data of fixtures) {
     includes(tenant.parentName)
     includes(formatLegalIdNumber(tenant.guardianTypeId, tenant.guardianIdNumber))
 
+    includes(`recibo de la habitación número ${room.number} de la cual`)
     includes(`Habitación ${room.number}: ${room.description}`)
     if (room.kitchenText) includes(`haciendo salvedad de que ${room.kitchenText} Un lavaplatos`)
 
