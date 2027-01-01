@@ -11,7 +11,9 @@ import { Modal } from "@/components/modal"
 import { PageHeader } from "@/components/page-header"
 import { api } from "@/lib/api-client"
 import { currentRoomContract } from "@/lib/contract-helpers"
+import { findFieldErrors } from "@/lib/field-errors"
 import { useI18n } from "@/lib/i18n-context"
+import { roomSchema } from "@/lib/schemas/room"
 import type { Contract, House, Room } from "@/lib/types"
 
 const EMPTY_ROOM = { houseId: "", number: "", defaultMonthlyPrice: "", description: "", kitchenText: "", active: true }
@@ -25,7 +27,7 @@ export function RoomsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingRoom, setEditingRoom] = useState<Room | null>(null)
   const [formData, setFormData] = useState(EMPTY_ROOM)
-  const [numberError, setNumberError] = useState("")
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [roomPendingDelete, setRoomPendingDelete] = useState<Room | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -78,19 +80,27 @@ export function RoomsPage() {
           }
         : { ...EMPTY_ROOM, houseId: filterHouse || houses[0]?.id || "" }
     )
-    setNumberError("")
+    setErrors({})
     setIsModalOpen(true)
   }
 
+  const updateForm = (changes: Partial<typeof formData>) => {
+    setFormData({ ...formData, ...changes })
+    setErrors({})
+  }
+
   const handleSave = async () => {
+    const defaultMonthlyPrice = formData.defaultMonthlyPrice ? Number(formData.defaultMonthlyPrice) : null
+    const found = Object.entries(findFieldErrors(roomSchema, { ...formData, defaultMonthlyPrice }))
+    setErrors(Object.fromEntries(found.map(([field, code]) => [field, t(`generate.error.${code}`)])))
+    if (found.length > 0) {
+      toast.error(t("generate.checkFields"))
+      return
+    }
+
     setSaving(true)
-    setNumberError("")
     try {
-      const payload = {
-        ...formData,
-        number: Number(formData.number),
-        defaultMonthlyPrice: formData.defaultMonthlyPrice ? Number(formData.defaultMonthlyPrice) : null,
-      }
+      const payload = { ...formData, number: Number(formData.number), defaultMonthlyPrice }
       if (editingRoom) await api.updateRoom(editingRoom.id, payload)
       else await api.createRoom(payload)
       await mutate()
@@ -98,7 +108,7 @@ export function RoomsPage() {
       toast.success(t("rooms.savedSuccess"))
     } catch (error) {
       if ((error as { status?: number }).status === 409) {
-        setNumberError(t("rooms.duplicateNumber"))
+        setErrors({ number: t("rooms.duplicateNumber") })
       } else {
         console.error("Save error:", error)
         toast.error(t("rooms.saveError"))
@@ -172,6 +182,7 @@ export function RoomsPage() {
         size="lg"
       >
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
             void handleSave()
@@ -179,12 +190,11 @@ export function RoomsPage() {
           className="flex flex-col gap-4"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <FormField id="roomHouse" label={t("rooms.house")} required>
+            <FormField id="roomHouse" label={t("rooms.house")} required error={errors.houseId}>
               <select
                 id="roomHouse"
                 value={formData.houseId}
-                onChange={(e) => setFormData({ ...formData, houseId: e.target.value })}
-                required
+                onChange={(e) => updateForm({ houseId: e.target.value })}
                 className={inputClass}
               >
                 <option value="">--</option>
@@ -195,35 +205,39 @@ export function RoomsPage() {
                 ))}
               </select>
             </FormField>
-            <FormField id="roomNumber" label={t("rooms.number")} required error={numberError}>
+            <FormField id="roomNumber" label={t("rooms.number")} required error={errors.number}>
               <input
                 id="roomNumber"
                 type="number"
                 min={1}
                 value={formData.number}
-                onChange={(e) => setFormData({ ...formData, number: e.target.value })}
-                required
+                onChange={(e) => updateForm({ number: e.target.value })}
                 className={inputClass}
               />
             </FormField>
-            <FormField id="roomPrice" label={t("rooms.defaultMonthlyPrice")}>
+            <FormField id="roomPrice" label={t("rooms.defaultMonthlyPrice")} error={errors.defaultMonthlyPrice}>
               <input
                 id="roomPrice"
                 type="number"
                 min={1}
                 value={formData.defaultMonthlyPrice}
-                onChange={(e) => setFormData({ ...formData, defaultMonthlyPrice: e.target.value })}
+                onChange={(e) => updateForm({ defaultMonthlyPrice: e.target.value })}
                 className={inputClass}
               />
             </FormField>
           </div>
-          <FormField id="roomDescription" label={t("rooms.description")} required hint={t("rooms.descriptionHint")}>
+          <FormField
+            id="roomDescription"
+            label={t("rooms.description")}
+            required
+            hint={t("rooms.descriptionHint")}
+            error={errors.description}
+          >
             <textarea
               id="roomDescription"
               rows={9}
               value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              required
+              onChange={(e) => updateForm({ description: e.target.value })}
               className={inputClass}
             />
           </FormField>
@@ -232,7 +246,7 @@ export function RoomsPage() {
               id="roomKitchen"
               rows={4}
               value={formData.kitchenText}
-              onChange={(e) => setFormData({ ...formData, kitchenText: e.target.value })}
+              onChange={(e) => updateForm({ kitchenText: e.target.value })}
               className={inputClass}
             />
           </FormField>
@@ -240,7 +254,7 @@ export function RoomsPage() {
             <input
               type="checkbox"
               checked={formData.active}
-              onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+              onChange={(e) => updateForm({ active: e.target.checked })}
               className="h-4 w-4 shrink-0 accent-primary"
             />
             {t("rooms.active")}

@@ -5,6 +5,8 @@ import useSWR from "swr"
 import { useI18n } from "@/lib/i18n-context"
 import { api } from "@/lib/api-client"
 import { DEFAULT_SETTINGS } from "@/lib/default-settings"
+import { findFieldErrors } from "@/lib/field-errors"
+import { settingsSchema } from "@/lib/schemas/settings"
 import type { Settings } from "@/lib/types"
 import { FormField, inputClass } from "@/components/form-field"
 import { Save, X, Plus } from "lucide-react"
@@ -29,6 +31,7 @@ export function SettingsPage() {
   const [localSettings, setLocalSettings] = useState<Settings | null>(null)
   const [newEmail, setNewEmail] = useState("")
   const [newNotificationEmail, setNewNotificationEmail] = useState("")
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
 
   // Use local state if user has made changes, otherwise use server
@@ -36,6 +39,7 @@ export function SettingsPage() {
 
   const updateLocal = (updates: Partial<Settings>) => {
     setLocalSettings({ ...currentSettings, ...updates })
+    setErrors({})
   }
 
   const addEmail = () => {
@@ -101,6 +105,17 @@ export function SettingsPage() {
   }
 
   const handleSave = async () => {
+    const invalid = findFieldErrors(settingsSchema, currentSettings)
+    const found = CONTRACT_SETTINGS.flatMap((key) => {
+      const code = currentSettings[key].trim() ? invalid[key] : "required"
+      return code ? [[key, t(`generate.error.${code}`)]] : []
+    })
+    setErrors(Object.fromEntries(found))
+    if (found.length > 0) {
+      toast.error(t("generate.checkFields"))
+      return
+    }
+
     setSaving(true)
     try {
       await api.updateSettings(currentSettings)
@@ -335,7 +350,7 @@ export function SettingsPage() {
           <h2 className="mb-4 text-base font-bold text-card-foreground">{t("settings.contractData")}</h2>
           <div className="flex flex-col gap-4">
             {CONTRACT_SETTINGS.map((key) => (
-              <FormField key={key} id={key} label={t(`settings.${key}`)} required>
+              <FormField key={key} id={key} label={t(`settings.${key}`)} required error={errors[key]}>
                 <input
                   id={key}
                   type="text"

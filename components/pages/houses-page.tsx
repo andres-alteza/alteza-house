@@ -4,6 +4,8 @@ import { useState } from "react"
 import useSWR from "swr"
 import { useI18n } from "@/lib/i18n-context"
 import { api } from "@/lib/api-client"
+import { findFieldErrors } from "@/lib/field-errors"
+import { houseSchema } from "@/lib/schemas/house"
 import type { House, HouseInput } from "@/lib/types"
 import { DataTable } from "@/components/data-table"
 import { PageHeader } from "@/components/page-header"
@@ -31,6 +33,7 @@ export function HousesPage() {
   const [editingHouse, setEditingHouse] = useState<House | null>(null)
   const [housePendingDelete, setHousePendingDelete] = useState<House | null>(null)
   const [formData, setFormData] = useState<HouseInput>(EMPTY_HOUSE)
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -42,6 +45,7 @@ export function HousesPage() {
   const openCreate = () => {
     setEditingHouse(null)
     setFormData(EMPTY_HOUSE)
+    setErrors({})
     setIsModalOpen(true)
   }
 
@@ -49,10 +53,23 @@ export function HousesPage() {
     const { id: _id, ...fields } = house
     setEditingHouse(house)
     setFormData(fields)
+    setErrors({})
     setIsModalOpen(true)
   }
 
+  const updateForm = (changes: Partial<HouseInput>) => {
+    setFormData({ ...formData, ...changes })
+    setErrors({})
+  }
+
   const handleSave = async () => {
+    const found = Object.entries(findFieldErrors(houseSchema, formData))
+    setErrors(Object.fromEntries(found.map(([field, code]) => [field, t(`generate.error.${code}`)])))
+    if (found.length > 0) {
+      toast.error(t("generate.checkFields"))
+      return
+    }
+
     setSaving(true)
     try {
       const successMessage = editingHouse ? t("houses.updatedSuccess") : t("houses.createdSuccess")
@@ -120,6 +137,7 @@ export function HousesPage() {
         size="lg"
       >
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
             handleSave()
@@ -128,13 +146,18 @@ export function HousesPage() {
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {(["name", "address", "neighborhood", "city"] as const).map((key) => (
-              <FormField key={key} id={`house-${key}`} label={t(`houses.${key}`)} required={key === "name" || key === "address"}>
+              <FormField
+                key={key}
+                id={`house-${key}`}
+                label={t(`houses.${key}`)}
+                required={key === "name" || key === "address"}
+                error={errors[key]}
+              >
                 <input
                   id={`house-${key}`}
                   type="text"
                   value={formData[key]}
-                  onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
-                  required={key === "name" || key === "address"}
+                  onChange={(e) => updateForm({ [key]: e.target.value })}
                   className={inputClass}
                 />
               </FormField>
@@ -148,7 +171,7 @@ export function HousesPage() {
               id="house-services"
               type="text"
               value={formData.servicesText}
-              onChange={(e) => setFormData({ ...formData, servicesText: e.target.value })}
+              onChange={(e) => updateForm({ servicesText: e.target.value })}
               className={inputClass}
             />
           </FormField>
@@ -157,7 +180,7 @@ export function HousesPage() {
               id="house-inventory"
               rows={8}
               value={formData.commonInventoryText}
-              onChange={(e) => setFormData({ ...formData, commonInventoryText: e.target.value })}
+              onChange={(e) => updateForm({ commonInventoryText: e.target.value })}
               className={inputClass}
             />
           </FormField>
@@ -166,7 +189,7 @@ export function HousesPage() {
               id="house-inventory-2"
               rows={3}
               value={formData.commonInventoryItem2Text}
-              onChange={(e) => setFormData({ ...formData, commonInventoryItem2Text: e.target.value })}
+              onChange={(e) => updateForm({ commonInventoryItem2Text: e.target.value })}
               className={inputClass}
             />
           </FormField>
@@ -175,7 +198,7 @@ export function HousesPage() {
               <input
                 type="checkbox"
                 checked={formData[key]}
-                onChange={(e) => setFormData({ ...formData, [key]: e.target.checked })}
+                onChange={(e) => updateForm({ [key]: e.target.checked })}
                 className="h-4 w-4 shrink-0 accent-primary"
               />
               {t(`houses.${key}`)}
