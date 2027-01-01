@@ -3,6 +3,8 @@ import { getCollection } from "@/lib/mongodb"
 import { withAuth } from "@/lib/api-auth"
 import { parseJson } from "@/lib/api-helpers"
 import { createContractSchema } from "@/lib/schemas/contract"
+import { findContractOverlap, overlapResponse } from "@/lib/contract-overlap"
+import { findRoomWithHouse, roomSnapshot } from "@/lib/rooms"
 import { serializeContract } from "@/lib/serializers/contract"
 
 export const GET = withAuth(async (req: NextRequest, user) => {
@@ -29,28 +31,20 @@ export const POST = withAuth(
   async (req: NextRequest) => {
   const parsed = await parseJson(req, createContractSchema)
   if ("error" in parsed) return parsed.error
-  const { tenantId, tenantName, startDate, endDate, monthlyPrice } = parsed.data
+  const { roomId, ...contract } = parsed.data
 
-  const col = await getCollection("contracts")
-  const overlappingContract = await col.findOne({
-    tenantId,
-    status: { $in: ["ready_to_sign", "signed", "approved"] },
-    startDate: { $lte: endDate },
-    endDate: { $gte: startDate },
-  })
-  if (overlappingContract) {
-    return NextResponse.json(
-      { error: "Tenant already has an active contract in this period" },
-      { status: 409 }
-    )
+  const room = roomId ? await findRoomWithHouse(roomId) : null
+  if (roomId && !room) {
+    return NextResponse.json({ error: "Room not found" }, { status: 404 })
   }
 
+  const overlap = await findContractOverlap({ ...contract, roomId })
+  if (overlap) return overlapResponse(overlap)
+
+  const col = await getCollection("contracts")
   const contractToInsert = {
-    tenantId,
-    tenantName,
-    startDate,
-    endDate,
-    monthlyPrice,
+    ...contract,
+    ...(room ? roomSnapshot(room) : {}),
     status: "ready_to_sign",
     pdfUrl: "",
     signedPdfUrl: "",

@@ -5,6 +5,7 @@ import { getCollection } from "@/lib/mongodb"
 import { withAuth } from "@/lib/api-auth"
 import { parseObjectIdParam } from "@/lib/mongo-helpers"
 import { getAppSettings } from "@/lib/app-settings"
+import { pesosInWords } from "@/lib/spanish-number-words"
 
 type PaymentDoc = {
   _id: import("mongodb").ObjectId
@@ -73,98 +74,6 @@ async function embedImageSafely(pdf: PDFDocument, bytes: Uint8Array) {
   }
 }
 
-function unitsToSpanish(n: number): string {
-  const units = [
-    "",
-    "uno",
-    "dos",
-    "tres",
-    "cuatro",
-    "cinco",
-    "seis",
-    "siete",
-    "ocho",
-    "nueve",
-  ]
-  return units[n] ?? ""
-}
-
-function tensToSpanish(n: number): string {
-  if (n < 10) return unitsToSpanish(n)
-  if (n >= 10 && n <= 15) {
-    return (
-      {
-        10: "diez",
-        11: "once",
-        12: "doce",
-        13: "trece",
-        14: "catorce",
-        15: "quince",
-      }[n] ?? ""
-    )
-  }
-  if (n < 20) return `dieci${unitsToSpanish(n - 10)}`
-  if (n === 20) return "veinte"
-  if (n < 30) return `veinti${unitsToSpanish(n - 20)}`
-
-  const tens = [
-    "",
-    "",
-    "",
-    "treinta",
-    "cuarenta",
-    "cincuenta",
-    "sesenta",
-    "setenta",
-    "ochenta",
-    "noventa",
-  ]
-  const ten = Math.floor(n / 10)
-  const unit = n % 10
-  return unit === 0 ? tens[ten] : `${tens[ten]} y ${unitsToSpanish(unit)}`
-}
-
-function hundredsToSpanish(n: number): string {
-  if (n < 100) return tensToSpanish(n)
-  if (n === 100) return "cien"
-  const hundreds = [
-    "",
-    "ciento",
-    "doscientos",
-    "trescientos",
-    "cuatrocientos",
-    "quinientos",
-    "seiscientos",
-    "setecientos",
-    "ochocientos",
-    "novecientos",
-  ]
-  const hundred = Math.floor(n / 100)
-  const rest = n % 100
-  return rest === 0 ? hundreds[hundred] : `${hundreds[hundred]} ${tensToSpanish(rest)}`
-}
-
-function numberToSpanishWords(value: number): string {
-  const n = Math.floor(Math.max(0, value))
-  if (n === 0) return "cero"
-
-  const millions = Math.floor(n / 1_000_000)
-  const thousands = Math.floor((n % 1_000_000) / 1000)
-  const hundreds = n % 1000
-
-  const parts: string[] = []
-  if (millions > 0) {
-    if (millions === 1) parts.push("un millon")
-    else parts.push(`${hundredsToSpanish(millions)} millones`)
-  }
-  if (thousands > 0) {
-    if (thousands === 1) parts.push("mil")
-    else parts.push(`${hundredsToSpanish(thousands)} mil`)
-  }
-  if (hundreds > 0) parts.push(hundredsToSpanish(hundreds))
-  return parts.join(" ")
-}
-
 export const GET = withAuth(async (req: NextRequest, user, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   const idParsed = parseObjectIdParam(id)
@@ -203,7 +112,7 @@ export const GET = withAuth(async (req: NextRequest, user, { params }: { params:
 
   const tenantDisplayName = tenant?.name || payment.tenantName
   const concept = `Pago del arriendo del mes de ${monthLabel} del año ${payment.year}`
-  const amountInWords = `${numberToSpanishWords(amountNumber)} pesos`
+  const amountInWords = pesosInWords(amountNumber)
   const appSettings = await getAppSettings()
 
   const pdf = await PDFDocument.create()

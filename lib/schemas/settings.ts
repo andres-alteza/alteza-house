@@ -9,5 +9,15 @@ export const settingsSchema = z.object({
   legalRepresentativeRole: z.string().trim().min(1, "Legal representative role is required"),
   legalRepresentativeAddress: z.string().trim().min(1, "Legal representative address is required"),
   legalRepresentativePhone: z.string().trim().min(1, "Legal representative phone is required"),
+  // May be blank until filled in; generating a contract checks them.
+  legalRepresentativeId: z.string().trim(),
+  legalRepresentativeIdIssuePlace: z.string().trim().min(1, "ID issue place is required"),
+  legalRepresentativeCity: z.string().trim().min(1, "City is required"),
+  legalRepresentativeEmail: z.string().trim().email("Valid contract email is required"),
+  companyName: z.string().trim().min(1, "Company name is required"),
+  companyNit: z.string().trim().min(1, "Company NIT is required"),
+  bankName: z.string().trim().min(1, "Bank is required"),
+  bankAccountType: z.string().trim().min(1, "Bank account type is required"),
+  bankAccountNumber: z.string().trim(),
 })
 

@@ -12,6 +12,10 @@ _Avoid_: Renter
 The tenant's responsible contact, stored as the tenant's parent or acudiente information.
 _Avoid_: Parent when referring to the business role
 
+**Room**:
+A numbered room of a house. It holds the description and kitchen text printed on its contracts.
+_Avoid_: Unit, apartment
+
 **Contract**:
 An approved agreement that defines a tenant's covered dates and monthly rent amount.
 _Avoid_: Lease
@@ -43,6 +47,7 @@ _Avoid_: Collection notice
 ## Relationships
 
 - A **Tenant** has one **Guardian** contact.
+- A **Room** may have one active **Contract** for any date.
 - A **Tenant** may have one active approved **Contract** for a month.
 - A **Contract** defines the monthly rent used to calculate an **Overdue Balance**.
 - A **Pending Payment Proof** does not reduce the **Overdue Balance**.

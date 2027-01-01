@@ -10,85 +10,11 @@ import type { Contract, Tenant } from "@/lib/types"
 import { DataTable } from "@/components/data-table"
 import { PageHeader } from "@/components/page-header"
 import { Modal } from "@/components/modal"
-import { Save, X, Download, Upload, CheckCircle, ChevronDown, Trash2, Loader2 } from "lucide-react"
+import { CreateContractModal } from "@/components/create-contract-modal"
+import { GenerateContractsModal } from "@/components/generate-contracts-modal"
+import { Save, Download, Upload, Plus, RefreshCw, CheckCircle, ChevronDown, Trash2, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import {
-  CONTRACT_MAX_BYTES,
-  PDF_CONTENT_TYPE,
-  isAllowedContractContentType,
-  sniffContractMagicBytes,
-} from "@/lib/contract-pdf-constraints"
-import { UNREADABLE_FILE_CODE } from "@/lib/read-proof-file"
-
-const PDF_FILE_EXTENSION = ".pdf"
-
-function isPdfFile(file: File) {
-  return file.type.toLowerCase() === PDF_CONTENT_TYPE || file.name.toLowerCase().endsWith(PDF_FILE_EXTENSION)
-}
-
-function contractFileIssueMessage(code: string, t: (key: string) => string) {
-  if (code === "empty_contract") return t("contracts.emptyFileError")
-  if (code === "too_large") return t("contracts.fileTooLargeError")
-  if (code === UNREADABLE_FILE_CODE) return t("contracts.unreadableFileError")
-  if (code === "invalid_contract_type") return t("contracts.invalidPdfError")
-  return t("contracts.uploadError")
-}
-
-function messageForContractFileError(error: unknown, t: (key: string) => string) {
-  const record = error as { code?: string } | null
-  if (record?.code) return contractFileIssueMessage(record.code, t)
-  return t("contracts.uploadError")
-}
-
-function throwContractFileError(code: string, message: string): never {
-  const error = new Error(message) as Error & { code: string }
-  error.code = code
-  throw error
-}
-
-async function readContractPdfForUpload(file: File) {
-  let bytes: ArrayBuffer
-  try {
-    bytes = await file.arrayBuffer()
-  } catch {
-    throwContractFileError(UNREADABLE_FILE_CODE, "unreadable-file")
-  }
-
-  if (!Number.isFinite(bytes.byteLength) || bytes.byteLength <= 0) {
-    throwContractFileError("empty_contract", "empty-contract")
-  }
-  if (bytes.byteLength > CONTRACT_MAX_BYTES) {
-    throwContractFileError("too_large", "too-large-contract")
-  }
-
-  const claimedType = file.type || PDF_CONTENT_TYPE
-  if (!isAllowedContractContentType(claimedType) && !file.name.toLowerCase().endsWith(PDF_FILE_EXTENSION)) {
-    throwContractFileError("invalid_contract_type", "invalid-contract")
-  }
-
-  const magic = sniffContractMagicBytes(new Uint8Array(bytes.slice(0, 8)))
-  if (magic !== "pdf") {
-    throwContractFileError("invalid_contract_type", "invalid-contract")
-  }
-
-  return {
-    contentType: PDF_CONTENT_TYPE,
-    size: bytes.byteLength,
-    body: new Blob([bytes], { type: PDF_CONTENT_TYPE }),
-    filename: file.name,
-  }
-}
-
-function suggestContractEndDate(startDate: string) {
-  if (!startDate) return ""
-
-  const [year, month] = startDate.split("-").map(Number)
-  if (!year || !month) return ""
-
-  const targetMonth = month - 1 + 6
-  const endOfTargetMonth = new Date(Date.UTC(year, targetMonth + 1, 0))
-  return endOfTargetMonth.toISOString().slice(0, 10)
-}
+import { isPdfFile, messageForContractFileError, readContractPdfForUpload } from "@/lib/read-contract-file"
 
 export function ContractsPage() {
   const { t } = useI18n()
@@ -103,10 +29,7 @@ export function ContractsPage() {
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null)
   const [detailMode, setDetailMode] = useState<"view" | "edit">("view")
-  const [saving, setSaving] = useState(false)
   const [detailSaving, setDetailSaving] = useState(false)
-  const [createError, setCreateError] = useState("")
-  const [createDraftFile, setCreateDraftFile] = useState<File | null>(null)
   const [uploadingDraft, setUploadingDraft] = useState(false)
   const [uploadingSigned, setUploadingSigned] = useState(false)
   const [openingDraft, setOpeningDraft] = useState(false)
@@ -117,34 +40,39 @@ export function ContractsPage() {
   const [approvingContractId, setApprovingContractId] = useState<string | null>(null)
   const [deletingContractId, setDeletingContractId] = useState<string | null>(null)
   const [detailError, setDetailError] = useState("")
+  const [generating, setGenerating] = useState<{ roomId?: string } | null>(null)
+  const [regenerating, setRegenerating] = useState(false)
+  const [filterHouse, setFilterHouse] = useState("")
   const [filterTenant, setFilterTenant] = useState("")
   const [filterStatus, setFilterStatus] = useState("")
   const [filterDateStart, setFilterDateStart] = useState("")
   const [filterDateEnd, setFilterDateEnd] = useState("")
   const [showFilters, setShowFilters] = useState(false)
 
-  const [formData, setFormData] = useState({
-    tenantId: "",
-    startDate: "",
-    endDate: "",
-    monthlyPrice: "",
-  })
   const [detailFormData, setDetailFormData] = useState<{
     tenantId: string
     startDate: string
     endDate: string
+    signingDate: string
     monthlyPrice: string
     status: Contract["status"]
   }>({
     tenantId: "",
     startDate: "",
     endDate: "",
+    signingDate: "",
     monthlyPrice: "",
     status: "ready_to_sign",
   })
 
   const columns = [
     { key: "tenantName", label: t("contracts.tenant") },
+    {
+      key: "houseName",
+      label: t("contracts.room"),
+      render: (c: Contract) =>
+        c.roomNumber ? `${c.houseName} · ${t("rooms.short")} ${c.roomNumber}` : c.houseName || "-",
+    },
     { key: "startDate", label: t("contracts.startDate") },
     { key: "endDate", label: t("contracts.endDate") },
     {
@@ -178,27 +106,17 @@ export function ContractsPage() {
       ),
     },
   ]
+  const houseNames = [...new Set(contracts.map((contract) => contract.houseName).filter(Boolean))]
   const filteredContracts = contracts.filter((contract) => {
     const matchesTenant = filterTenant
       ? contract.tenantName.toLowerCase().includes(filterTenant.toLowerCase())
       : true
+    const matchesHouse = filterHouse ? contract.houseName === filterHouse : true
     const matchesStatus = filterStatus ? contract.status === filterStatus : true
     const matchesRangeStart = filterDateStart ? contract.startDate >= filterDateStart : true
     const matchesRangeEnd = filterDateEnd ? contract.endDate <= filterDateEnd : true
-    return matchesTenant && matchesStatus && matchesRangeStart && matchesRangeEnd
+    return matchesTenant && matchesHouse && matchesStatus && matchesRangeStart && matchesRangeEnd
   })
-
-  const openCreate = () => {
-    setFormData({
-      tenantId: tenants[0]?.id || "",
-      startDate: "",
-      endDate: "",
-      monthlyPrice: "",
-    })
-    setCreateDraftFile(null)
-    setCreateError("")
-    setIsModalOpen(true)
-  }
 
   const openDetail = (contract: Contract, mode: "view" | "edit") => {
     setSelectedContract(contract)
@@ -207,6 +125,7 @@ export function ContractsPage() {
       tenantId: contract.tenantId,
       startDate: contract.startDate,
       endDate: contract.endDate,
+      signingDate: contract.signingDate ?? "",
       monthlyPrice: String(contract.monthlyPrice),
       status: contract.status,
     })
@@ -254,76 +173,29 @@ export function ContractsPage() {
         tenantId: current.tenantId,
         startDate: current.startDate,
         endDate: current.endDate,
+        signingDate: current.signingDate ?? "",
         monthlyPrice: String(current.monthlyPrice),
         status: current.status,
       })
     }
   }
 
-  const handleSave = async () => {
-    if (createDraftFile && !isPdfFile(createDraftFile)) {
-      setCreateError(t("contracts.invalidPdfError"))
-      toast.error(t("contracts.invalidPdfError"))
-      return
-    }
-
-    setSaving(true)
-    setCreateError("")
+  const regenerateContract = async () => {
+    if (!selectedContract) return
+    setRegenerating(true)
+    setDetailError("")
     try {
-      let preparedDraft: Awaited<ReturnType<typeof readContractPdfForUpload>> | null = null
-      if (createDraftFile) {
-        try {
-          preparedDraft = await readContractPdfForUpload(createDraftFile)
-        } catch (readError) {
-          const message = messageForContractFileError(readError, t)
-          setCreateError(message)
-          toast.error(message)
-          return
-        }
-      }
-
-      const tenant = tenants.find((ten) => ten.id === formData.tenantId)
-      const createdContract = await api.createContract({
-        tenantId: formData.tenantId,
-        tenantName: tenant?.name || "",
-        startDate: formData.startDate,
-        endDate: formData.endDate,
-        monthlyPrice: Number(formData.monthlyPrice),
-      })
-
-      if (preparedDraft) {
-        try {
-          const presign = await api.presignContractUpload({
-            contractId: createdContract.id,
-            filename: preparedDraft.filename,
-            contentType: preparedDraft.contentType,
-            size: preparedDraft.size,
-            kind: "draft",
-          })
-          const uploadResponse = await fetch(presign.uploadUrl, {
-            method: "PUT",
-            headers: { "Content-Type": presign.contentType },
-            body: preparedDraft.body,
-          })
-          if (!uploadResponse.ok) {
-            throw new Error(`Upload failed with status ${uploadResponse.status}`)
-          }
-          await api.updateContract(createdContract.id, { pdfUrl: presign.objectKey })
-        } catch (uploadError) {
-          console.error("Create contract draft upload error:", uploadError)
-          toast.error(t("contracts.createUploadPartialError"))
-        }
-      }
-
-      await refreshContracts()
-      setIsModalOpen(false)
-      toast.success(t("contracts.createdSuccess"))
-    } catch (err) {
-      console.error("Save error:", err)
-      setCreateError(t("contracts.createError"))
-      toast.error(t("contracts.createError"))
+      await api.regenerateContract(selectedContract.id)
+      await refreshContracts(selectedContract.id)
+      toast.success(t("contracts.regeneratedSuccess"))
+    } catch (error) {
+      console.error("Regenerate contract error:", error)
+      const missing = (error as { code?: string }).code === "contract_data_missing"
+      const message = t(missing ? "contracts.regenerateMissingData" : "contracts.regenerateError")
+      setDetailError(message)
+      toast.error(message)
     } finally {
-      setSaving(false)
+      setRegenerating(false)
     }
   }
 
@@ -340,6 +212,7 @@ export function ContractsPage() {
         tenantName: tenant?.name || selectedContract.tenantName,
         startDate: detailFormData.startDate,
         endDate: detailFormData.endDate,
+        signingDate: detailFormData.signingDate || undefined,
         monthlyPrice: Number(detailFormData.monthlyPrice),
         status: detailFormData.status,
       })
@@ -523,13 +396,24 @@ export function ContractsPage() {
         title={t("contracts.title")}
         filterLabel={t("contracts.filter")}
         onFilter={() => setShowFilters(!showFilters)}
-        createLabel={isAdmin ? t("contracts.create") : undefined}
-        onCreate={isAdmin ? openCreate : undefined}
-      />
+        createLabel={isAdmin ? t("generate.title") : undefined}
+        onCreate={isAdmin ? () => setGenerating({}) : undefined}
+      >
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            {t("contracts.create")}
+          </button>
+        )}
+      </PageHeader>
 
       {showFilters && (
         <div className="rounded-xl border border-border bg-card p-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">{t("tenants.name")}</label>
               <input
@@ -539,6 +423,27 @@ export function ContractsPage() {
                 placeholder={t("general.search")}
                 className={inputClass}
               />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="filterHouse" className="text-xs font-medium text-muted-foreground">
+                {t("rooms.house")}
+              </label>
+              <div className="relative">
+                <select
+                  id="filterHouse"
+                  value={filterHouse}
+                  onChange={(e) => setFilterHouse(e.target.value)}
+                  className={filterSelectClass}
+                >
+                  <option value="">--</option>
+                  {houseNames.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">{t("contracts.status")}</label>
@@ -626,122 +531,14 @@ export function ContractsPage() {
         />
       </div>
 
-      {/* Create Modal (Admin) */}
-      {isAdmin && (
-        <Modal
-          isOpen={isModalOpen}
+      {isModalOpen && (
+        <CreateContractModal
+          tenants={tenants}
           onClose={() => setIsModalOpen(false)}
-          title={t("contracts.create")}
-          size="lg"
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              handleSave()
-            }}
-            className="flex flex-col gap-4"
-          >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="contractTenant" className="text-sm font-medium text-card-foreground">
-                  {t("contracts.tenant")} <span className="text-destructive">*</span>
-                </label>
-                <select
-                  id="contractTenant"
-                  value={formData.tenantId}
-                  onChange={(e) => setFormData({ ...formData, tenantId: e.target.value })}
-                  required
-                  className={inputClass}
-                >
-                  <option value="">--</option>
-                  {tenants.map((tenant) => (
-                    <option key={tenant.id} value={tenant.id}>
-                      {tenant.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="contractPrice" className="text-sm font-medium text-card-foreground">
-                  {t("contracts.monthlyPrice")} <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="contractPrice"
-                  type="number"
-                  value={formData.monthlyPrice}
-                  onChange={(e) => setFormData({ ...formData, monthlyPrice: e.target.value })}
-                  required
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="contractStart" className="text-sm font-medium text-card-foreground">
-                  {t("contracts.startDate")} <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="contractStart"
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) => {
-                    const startDate = e.target.value
-                    setFormData((prev) => ({
-                      ...prev,
-                      startDate,
-                      endDate: suggestContractEndDate(startDate),
-                    }))
-                  }}
-                  required
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="contractEnd" className="text-sm font-medium text-card-foreground">
-                  {t("contracts.endDate")} <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="contractEnd"
-                  type="date"
-                  value={formData.endDate}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                  required
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <label htmlFor="contractDraftFile" className="text-sm font-medium text-card-foreground">
-                  {t("contracts.uploadDraft")}
-                </label>
-                <input
-                  id="contractDraftFile"
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={(e) => setCreateDraftFile(e.target.files?.[0] ?? null)}
-                  className={inputClass}
-                />
-              </div>
-            </div>
-            {createError && <p className="text-sm text-destructive">{createError}</p>}
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-card-foreground transition-colors hover:bg-muted sm:w-auto"
-              >
-                <X className="h-4 w-4" />
-                {t("general.cancel")}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 sm:w-auto"
-              >
-                <Save className="h-4 w-4" />
-                {saving ? t("general.loading") : t("general.save")}
-              </button>
-            </div>
-          </form>
-        </Modal>
+          onCreated={refreshContracts}
+        />
       )}
+      {generating && <GenerateContractsModal roomId={generating.roomId} onClose={() => setGenerating(null)} />}
 
       {/* Detail Modal */}
       <Modal
@@ -800,7 +597,11 @@ export function ContractsPage() {
                       type="date"
                       value={detailFormData.startDate}
                       onChange={(e) =>
-                        setDetailFormData((prev) => ({ ...prev, startDate: e.target.value }))
+                        setDetailFormData((prev) => ({
+                          ...prev,
+                          startDate: e.target.value,
+                          signingDate: selectedContract.generatedAt ? e.target.value : "",
+                        }))
                       }
                       required
                       className={inputClass}
@@ -821,27 +622,44 @@ export function ContractsPage() {
                       className={inputClass}
                     />
                   </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="contractStatus" className="text-sm font-medium text-card-foreground">
-                    {t("contracts.status")}
-                  </label>
-                  <select
-                    id="contractStatus"
-                    value={detailFormData.status}
-                    onChange={(e) =>
-                      setDetailFormData((prev) => ({
-                        ...prev,
-                        status: e.target.value as Contract["status"],
-                      }))
-                    }
-                    className={`${inputClass} w-full sm:max-w-xs`}
-                  >
-                    <option value="ready_to_sign">{t("contracts.status.readyToSign")}</option>
-                    <option value="signed">{t("contracts.status.signed")}</option>
-                    <option value="approved">{t("contracts.status.approved")}</option>
-                    <option value="finished">{t("contracts.status.finished")}</option>
-                  </select>
+                  {selectedContract.generatedAt && (
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="detailContractSigning" className="text-sm font-medium text-card-foreground">
+                        {t("generate.signingDate")} <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        id="detailContractSigning"
+                        type="date"
+                        value={detailFormData.signingDate}
+                        onChange={(e) =>
+                          setDetailFormData((prev) => ({ ...prev, signingDate: e.target.value }))
+                        }
+                        required
+                        className={inputClass}
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="contractStatus" className="text-sm font-medium text-card-foreground">
+                      {t("contracts.status")}
+                    </label>
+                    <select
+                      id="contractStatus"
+                      value={detailFormData.status}
+                      onChange={(e) =>
+                        setDetailFormData((prev) => ({
+                          ...prev,
+                          status: e.target.value as Contract["status"],
+                        }))
+                      }
+                      className={inputClass}
+                    >
+                      <option value="ready_to_sign">{t("contracts.status.readyToSign")}</option>
+                      <option value="signed">{t("contracts.status.signed")}</option>
+                      <option value="approved">{t("contracts.status.approved")}</option>
+                      <option value="finished">{t("contracts.status.finished")}</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="flex border-t border-border pt-4 sm:justify-end">
                   <button
@@ -938,6 +756,30 @@ export function ContractsPage() {
                 >
                   <Upload className="h-4 w-4" />
                   {uploadingSigned ? t("general.loading") : t("contracts.uploadSigned")}
+                </button>
+              )}
+              {isAdmin && selectedContract.generatedAt && selectedContract.status === "ready_to_sign" && (
+                <button
+                  type="button"
+                  onClick={() => void regenerateContract()}
+                  disabled={regenerating}
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-card-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {regenerating ? t("general.loading") : t("contracts.regenerate")}
+                </button>
+              )}
+              {isAdmin && selectedContract.roomId && selectedContract.status !== "ready_to_sign" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDetailOpen(false)
+                    setGenerating({ roomId: selectedContract.roomId })
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-card-foreground transition-colors hover:bg-muted"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {t("contracts.renewRoom")}
                 </button>
               )}
               {isAdmin && selectedContract.status === "approved" && (

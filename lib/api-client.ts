@@ -2,17 +2,20 @@ import { auth } from "@/lib/firebase"
 import type {
   Contract,
   CreateContractInput,
-  CreateHouseInput,
   CreatePaymentInput,
   CreateTenantInput,
   CreateTenantResponse,
+  GenerateContractError,
+  GenerateContractInput,
   House,
+  HouseInput,
   Payment,
+  Room,
+  RoomInput,
   Settings,
   Tenant,
   UpdatePaymentInput,
   UpdateContractInput,
-  UpdateHouseInput,
   UpdateTenantInput,
 } from "@/lib/types"
 
@@ -40,12 +43,16 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
       code?: string
       status?: number
       filename?: string
+      errors?: GenerateContractError[]
     }
     if (typeof body?.code === "string") {
       error.code = body.code
     }
     if (typeof body?.filename === "string") {
       error.filename = body.filename
+    }
+    if (Array.isArray(body?.errors)) {
+      error.errors = body.errors
     }
     error.status = res.status
     throw error
@@ -162,12 +169,21 @@ export const api = {
 
   // Houses
   getHouses: (): Promise<House[]> => apiFetch("/api/houses"),
-  createHouse: (data: CreateHouseInput): Promise<House> =>
+  createHouse: (data: HouseInput): Promise<House> =>
     apiFetch("/api/houses", { method: "POST", body: JSON.stringify(data) }),
-  updateHouse: (id: string, data: UpdateHouseInput): Promise<House> =>
+  updateHouse: (id: string, data: HouseInput): Promise<House> =>
     apiFetch(`/api/houses/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   deleteHouse: (id: string): Promise<{ success: true }> =>
     apiFetch(`/api/houses/${id}`, { method: "DELETE" }),
+
+  // Rooms
+  getRooms: (): Promise<Room[]> => apiFetch("/api/rooms"),
+  createRoom: (data: RoomInput): Promise<Room> =>
+    apiFetch("/api/rooms", { method: "POST", body: JSON.stringify(data) }),
+  updateRoom: (id: string, data: RoomInput): Promise<Room> =>
+    apiFetch(`/api/rooms/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteRoom: (id: string): Promise<{ success: true }> =>
+    apiFetch(`/api/rooms/${id}`, { method: "DELETE" }),
 
   // Tenants
   getTenants: (): Promise<Tenant[]> => apiFetch("/api/tenants"),
@@ -183,6 +199,10 @@ export const api = {
   getContracts: (): Promise<Contract[]> => apiFetch("/api/contracts"),
   createContract: (data: CreateContractInput): Promise<Contract> =>
     apiFetch("/api/contracts", { method: "POST", body: JSON.stringify(data) }),
+  generateContracts: (contracts: GenerateContractInput[]): Promise<Contract[]> =>
+    apiFetch("/api/contracts/generate", { method: "POST", body: JSON.stringify({ contracts }) }),
+  regenerateContract: (id: string): Promise<Contract> =>
+    apiFetch(`/api/contracts/${id}/regenerate`, { method: "POST" }),
   updateContract: (id: string, data: UpdateContractInput): Promise<Contract> =>
     apiFetch(`/api/contracts/${id}`, {
       method: "PUT",

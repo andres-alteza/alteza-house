@@ -63,7 +63,7 @@ export const PUT = withAuth(
     })
     if (duplicateByIdentity) {
       return NextResponse.json(
-        { error: "There is already a tenant with this ID type and ID number." },
+        { error: "There is already a tenant with this ID type and ID number.", code: "duplicate_id" },
         { status: 409 }
       )
     }
@@ -76,7 +76,10 @@ export const PUT = withAuth(
       isDeleted: { $ne: true },
     })
     if (duplicateTenant) {
-      return NextResponse.json({ error: "There is already a tenant with this email." }, { status: 409 })
+      return NextResponse.json(
+      { error: "There is already a tenant with this email.", code: "duplicate_email" },
+      { status: 409 }
+    )
     }
 
     const firebaseUid = typeof existingTenant.firebaseUid === "string" ? existingTenant.firebaseUid : undefined

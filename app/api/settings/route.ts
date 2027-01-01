@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { randomBytes } from "crypto"
 import { getCollection } from "@/lib/mongodb"
 import { withAuth } from "@/lib/api-auth"
-import { DEFAULT_SETTINGS, SETTINGS_ID, invalidateAppSettingsCache } from "@/lib/app-settings"
+import { SETTINGS_ID, invalidateAppSettingsCache, settingsFromDoc, type SettingsDoc } from "@/lib/app-settings"
+import { DEFAULT_SETTINGS } from "@/lib/default-settings"
 import { parseJson } from "@/lib/api-helpers"
 import { settingsSchema } from "@/lib/schemas/settings"
 import {
@@ -17,21 +18,6 @@ function resolveAppOrigin(req: NextRequest) {
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim()
   if (envUrl) return envUrl.replace(/\/$/, "")
   return new URL(req.url).origin
-}
-
-type SettingsDoc = {
-  _id: string
-  adminEmails: string[]
-  enableNotifications: boolean
-  notificationEmails: string[]
-  notificationEmail?: string
-  paymentDueDate: number
-  legalRepresentativeName: string
-  legalRepresentativeRole: string
-  legalRepresentativeAddress: string
-  legalRepresentativePhone: string
-  createdAt?: Date
-  updatedAt?: Date
 }
 
 function normalizeEmails(emails: string[]) {
@@ -66,22 +52,7 @@ export const GET = withAuth(
   )
   const settings = getFindOneAndUpdateValue<SettingsDoc>(result)
 
-  return NextResponse.json({
-    adminEmails: settings?.adminEmails ?? DEFAULT_SETTINGS.adminEmails,
-    enableNotifications: settings?.enableNotifications ?? DEFAULT_SETTINGS.enableNotifications,
-    notificationEmails:
-      settings?.notificationEmails ??
-      (settings?.notificationEmail ? [settings.notificationEmail] : DEFAULT_SETTINGS.notificationEmails),
-    paymentDueDate: settings?.paymentDueDate ?? DEFAULT_SETTINGS.paymentDueDate,
-    legalRepresentativeName:
-      settings?.legalRepresentativeName ?? DEFAULT_SETTINGS.legalRepresentativeName,
-    legalRepresentativeRole:
-      settings?.legalRepresentativeRole ?? DEFAULT_SETTINGS.legalRepresentativeRole,
-    legalRepresentativeAddress:
-      settings?.legalRepresentativeAddress ?? DEFAULT_SETTINGS.legalRepresentativeAddress,
-    legalRepresentativePhone:
-      settings?.legalRepresentativePhone ?? DEFAULT_SETTINGS.legalRepresentativePhone,
-  })
+  return NextResponse.json(settingsFromDoc(settings))
   },
   { adminOnly: true }
 )
@@ -90,23 +61,16 @@ export const PUT = withAuth(
   async (req: NextRequest) => {
   const parsed = await parseJson(req, settingsSchema)
   if ("error" in parsed) return parsed.error
-  const {
-    adminEmails,
-    enableNotifications,
-    notificationEmails,
-    paymentDueDate,
-    legalRepresentativeName,
-    legalRepresentativeRole,
-    legalRepresentativeAddress,
-    legalRepresentativePhone,
-  } = parsed.data
-  const normalizedAdminEmails = normalizeEmails(adminEmails)
-  const normalizedNotificationEmails = normalizeEmails(notificationEmails)
+  const settings = {
+    ...parsed.data,
+    adminEmails: normalizeEmails(parsed.data.adminEmails),
+    notificationEmails: normalizeEmails(parsed.data.notificationEmails),
+  }
 
   const col = await getCollection<SettingsDoc>("settings")
   const existingSettings = getFindOneValue<SettingsDoc>(await col.findOne({ _id: SETTINGS_ID }))
   const existingAdminEmails = normalizeEmails(existingSettings?.adminEmails ?? DEFAULT_SETTINGS.adminEmails)
-  const addedAdminEmails = normalizedAdminEmails.filter((email) => !existingAdminEmails.includes(email))
+  const addedAdminEmails = settings.adminEmails.filter((email) => !existingAdminEmails.includes(email))
   const createdFirebaseUserUids: string[] = []
 
   const generateBootstrapPassword = () => {
@@ -135,16 +99,9 @@ export const PUT = withAuth(
       { _id: SETTINGS_ID },
       {
         $set: {
-          adminEmails: normalizedAdminEmails,
-          enableNotifications,
-          notificationEmails: normalizedNotificationEmails,
+          ...settings,
           // Keep legacy field for DB validator/backward compatibility.
-          notificationEmail: normalizedNotificationEmails[0] ?? "",
-          paymentDueDate,
-          legalRepresentativeName,
-          legalRepresentativeRole,
-          legalRepresentativeAddress,
-          legalRepresentativePhone,
+          notificationEmail: settings.notificationEmails[0] ?? "",
           updatedAt: new Date(),
         },
         $setOnInsert: {
@@ -165,16 +122,7 @@ export const PUT = withAuth(
     throw error
   }
 
-  return NextResponse.json({
-    adminEmails: normalizedAdminEmails,
-    enableNotifications,
-    notificationEmails: normalizedNotificationEmails,
-    paymentDueDate,
-    legalRepresentativeName,
-    legalRepresentativeRole,
-    legalRepresentativeAddress,
-    legalRepresentativePhone,
-  })
+  return NextResponse.json(settings)
   },
   { adminOnly: true }
 )

@@ -10,7 +10,7 @@ interface ModalProps {
   onClose: () => void
   title: string
   children: React.ReactNode
-  size?: "sm" | "md" | "lg"
+  size?: "sm" | "md" | "lg" | "xl"
 }
 
 export function Modal({ isOpen, onClose, title, children, size = "md" }: ModalProps) {
@@ -31,7 +31,8 @@ export function Modal({ isOpen, onClose, title, children, size = "md" }: ModalPr
           "relative z-10 max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-xl bg-card p-4 shadow-xl sm:max-h-[calc(100vh-3rem)] sm:p-6",
           size === "sm" && "max-w-md",
           size === "md" && "max-w-lg",
-          size === "lg" && "max-w-2xl"
+          size === "lg" && "max-w-2xl",
+          size === "xl" && "max-w-4xl"
         )}
       >
         <div className="mb-4 flex items-center justify-between">
