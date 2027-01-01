@@ -1,4 +1,4 @@
-import { idTypeLegalName } from "@/lib/id-types"
+import { formatLegalIdNumber, idTypeLegalName } from "@/lib/id-types"
 import { formatLegalDate, formatPesos, pesosInWords } from "@/lib/spanish-number-words"
 import type { House, Room, Settings, Tenant } from "@/lib/types"
 
@@ -43,14 +43,14 @@ const numbered = (items: string[]): ContractBlock[] =>
 /** The legal text of every contract, in order. Only the data changes between houses and rooms. */
 export function buildContractBlocks({ settings, house, room, tenant, terms }: ContractPdfData): ContractBlock[] {
   const signerName = tenant.parentName
-  const signerId = tenant.guardianIdNumber
+  const signerId = formatLegalIdNumber(tenant.guardianTypeId, tenant.guardianIdNumber)
   const signerIdType = idTypeLegalName(tenant.guardianTypeId)
   const words = `${pesosInWords(terms.monthlyPrice)} moneda corriente`
   const priceWords = words[0].toUpperCase() + words.slice(1)
   const price = formatPesos(terms.monthlyPrice)
   const startDate = formatLegalDate(terms.startDate)
   const endDate = formatLegalDate(terms.endDate)
-  const landlordId = settings.legalRepresentativeId
+  const landlordId = formatLegalIdNumber("CC", settings.legalRepresentativeId)
 
   const propertyRows: ContractRow[] = [
     ["Dirección del inmueble", house.address],

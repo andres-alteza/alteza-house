@@ -1,14 +1,15 @@
 /**
  * Creates the 12 rooms, fills the contract text of both houses, and links the current contracts to their rooms.
- * Safe to run again: it only fills blanks and never changes text, prices or statuses already in the database.
+ * Safe to run again: it fills blanks and applies the listed guardian ID corrections. It never changes other text,
+ * prices or statuses already in the database.
  *
  *   npx tsx scripts/seed-rooms-and-backfill.ts --dry-run --private-data rooms-seed-private.json
  *   npx tsx scripts/seed-rooms-and-backfill.ts --apply   --private-data rooms-seed-private.json
  *
  * Needs MONGODB_URI. The private file holds the personal data that cannot be in this repo:
- *   settings:            { legalRepresentativeId, bankAccountNumber }
- *   guardians:           contract ID -> { guardianIdIssuePlace, guardianCity, guardianEmail }
- *   expectedGuardianIds: contract ID -> guardian ID number. Only compared with the app, never written.
+ *   settings:              { legalRepresentativeId, bankAccountNumber }
+ *   guardians:             contract ID -> { guardianIdIssuePlace, guardianCity, guardianEmail }
+ *   guardianIdCorrections: contract ID -> { from, to }. Written only while the app still has the wrong number.
  */
 import { readFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
@@ -23,7 +24,7 @@ type Fields = Record<string, unknown>
 export type PrivateSeedData = {
   settings?: { legalRepresentativeId?: string; bankAccountNumber?: string }
   guardians?: Record<string, { guardianIdIssuePlace?: string; guardianCity?: string; guardianEmail?: string }>
-  expectedGuardianIds?: Record<string, string>
+  guardianIdCorrections?: Record<string, { from: string; to: string }>
 }
 
 /** Settings saved with the old default text move to the new default. Anything typed by an admin stays. */
@@ -162,9 +163,18 @@ export async function seedRooms(options: {
         if (isBlank(tenant[field]) && isBlank(guardian[field])) warn(`${label}: tenant ${field} is still blank`)
       }
 
-      const expectedId = privateData.expectedGuardianIds?.[contractId]
-      if (expectedId && String(tenant.guardianIdNumber ?? "").replace(/\D/g, "") !== expectedId.replace(/\D/g, "")) {
-        warn(`${label}: the guardian ID in the app is not the expected one. It was not changed`)
+      const correction = privateData.guardianIdCorrections?.[contractId]
+      if (correction && tenant.guardianIdNumber === correction.from) {
+        changes += 1
+        log(`correct  ${label} tenant ${tenant._id}: guardianIdNumber ${correction.from} -> ${correction.to}`)
+        if (apply) {
+          await tenants.updateOne(
+            { _id: tenant._id, guardianIdNumber: correction.from },
+            { $set: { guardianIdNumber: correction.to } }
+          )
+        }
+      } else if (correction && tenant.guardianIdNumber !== correction.to) {
+        warn(`${label}: the guardian ID in the app is neither the wrong nor the corrected one. It was not changed`)
       }
     }
   }

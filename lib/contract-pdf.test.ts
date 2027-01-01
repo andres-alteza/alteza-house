@@ -5,6 +5,7 @@ import { test } from "node:test"
 import { inflateSync } from "node:zlib"
 import { PDFArray, PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib"
 import { contractFixtures } from "./contract-fixtures"
+import { formatLegalIdNumber } from "./id-types"
 import { renderContractPdf } from "./contract-pdf"
 import { buildContractBlocks } from "./contract-template"
 import { createPdfTextSanitizer } from "./report-format"
@@ -97,7 +98,7 @@ for (const data of fixtures) {
     includes(`${terms.durationLabel} contados a partir del ${formatLegalDate(terms.startDate)}`)
     includes(`terminará el día ${formatLegalDate(terms.endDate)}`)
     includes(tenant.parentName)
-    includes(tenant.guardianIdNumber)
+    includes(formatLegalIdNumber(tenant.guardianTypeId, tenant.guardianIdNumber))
 
     includes(`Habitación ${room.number}: ${room.description}`)
     if (room.kitchenText) includes(`haciendo salvedad de que ${room.kitchenText} Un lavaplatos`)
@@ -116,6 +117,12 @@ for (const data of fixtures) {
     }
   })
 }
+
+test("a cédula has thousands dots, and other documents stay as stored", () => {
+  assert.equal(formatLegalIdNumber("cc", "1234567"), "1.234.567")
+  assert.equal(formatLegalIdNumber("CC", "1.234.567"), "1.234.567")
+  assert.equal(formatLegalIdNumber("PP", "1234567"), "1234567")
+})
 
 test("only 15 de mayo forbids cigarettes, and only Canapro names the tenant in the guarantor note", () => {
   for (const data of fixtures) {

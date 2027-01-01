@@ -33,7 +33,10 @@ test("seed: the dry run writes nothing, and a second run changes nothing", async
   const privateData = {
     settings: { legalRepresentativeId: "1", bankAccountNumber: "2" },
     guardians: { [contractIds[0]]: { guardianIdIssuePlace: "Tunja", guardianCity: "Paipa" } },
-    expectedGuardianIds: { [contractIds[0]]: "999" },
+    guardianIdCorrections: {
+      [contractIds[0]]: { from: "123", to: "999" },
+      [contractIds[1]]: { from: "456", to: "888" },
+    },
   }
   const lines: string[] = []
   const run = (apply: boolean) => seedRooms({ apply, privateData, log: (line) => lines.push(line) })
@@ -56,8 +59,13 @@ test("seed: the dry run writes nothing, and a second run changes nothing", async
     )
   }
   assert.equal(db.tenants[0].guardianCity, "Paipa")
-  assert.equal(db.tenants[0].guardianIdNumber, "123", "a different guardian ID is only reported")
-  assert.ok(lines.some((line) => line.includes("guardian ID in the app is not the expected one")))
+  assert.ok(lines.some((line) => line.startsWith("correct") && line.endsWith("guardianIdNumber 123 -> 999")))
+  assert.deepEqual(
+    db.tenants.map((tenant) => tenant.guardianIdNumber),
+    ["999", ...Array(11).fill("123")],
+    "only the listed tenant with the wrong number is corrected"
+  )
+  assert.ok(lines.some((line) => line.includes("neither the wrong nor the corrected one")))
 
   db.rooms[0].description = "Texto editado en Habitaciones"
   const afterFirst = JSON.stringify(db)
