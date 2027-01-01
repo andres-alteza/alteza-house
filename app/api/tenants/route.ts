@@ -41,24 +41,11 @@ export const POST = withAuth(
   async (req: NextRequest) => {
   const parsed = await parseJson(req, createTenantSchema)
   if ("error" in parsed) return parsed.error
-  const {
-    name,
-    email,
-    phone,
-    tenantTypeId,
-    tenantIdNumber,
-    houseId,
-    houseName,
-    parentName,
-    parentId,
-    parentAddress,
-    parentPhone,
-    guardianTypeId,
-    guardianIdNumber,
-  } = parsed.data
-  const normalizedEmail = email.toLowerCase()
-  const normalizedTenantTypeId = tenantTypeId.trim().toLowerCase()
-  const normalizedTenantIdNumber = tenantIdNumber.trim()
+  const tenant = {
+    ...parsed.data,
+    email: parsed.data.email.toLowerCase(),
+    tenantTypeId: parsed.data.tenantTypeId.toLowerCase(),
+  }
 
   const generateBootstrapPassword = () => {
     const raw = randomBytes(12).toString("base64url")
@@ -67,8 +54,8 @@ export const POST = withAuth(
 
   const col = await getCollection("tenants")
   const existingActiveTenantByIdentity = await col.findOne({
-    tenantTypeId: new RegExp(`^${escapeRegex(normalizedTenantTypeId)}$`, "i"),
-    tenantIdNumber: new RegExp(`^${escapeRegex(normalizedTenantIdNumber)}$`, "i"),
+    tenantTypeId: new RegExp(`^${escapeRegex(tenant.tenantTypeId)}$`, "i"),
+    tenantIdNumber: new RegExp(`^${escapeRegex(tenant.tenantIdNumber)}$`, "i"),
     isDeleted: { $ne: true },
   })
   if (existingActiveTenantByIdentity) {
@@ -79,20 +66,20 @@ export const POST = withAuth(
   }
 
   const existingDeletedTenantByIdentity = await col.findOne({
-    tenantTypeId: new RegExp(`^${escapeRegex(normalizedTenantTypeId)}$`, "i"),
-    tenantIdNumber: new RegExp(`^${escapeRegex(normalizedTenantIdNumber)}$`, "i"),
+    tenantTypeId: new RegExp(`^${escapeRegex(tenant.tenantTypeId)}$`, "i"),
+    tenantIdNumber: new RegExp(`^${escapeRegex(tenant.tenantIdNumber)}$`, "i"),
     isDeleted: true,
   })
 
   const existingActiveTenantByEmail = await col.findOne({
-    email: new RegExp(`^${escapeRegex(normalizedEmail)}$`, "i"),
+    email: new RegExp(`^${escapeRegex(tenant.email)}$`, "i"),
     isDeleted: { $ne: true },
   })
   if (existingActiveTenantByEmail) {
     return NextResponse.json({ error: "There is already a tenant with this email." }, { status: 409 })
   }
 
-  const existingFirebaseUser = await getUserByEmail(normalizedEmail)
+  const existingFirebaseUser = await getUserByEmail(tenant.email)
   let firebaseUid = existingFirebaseUser?.uid
   let createdFirebaseUser = false
   let passwordResetEmailSent = false
@@ -100,17 +87,17 @@ export const POST = withAuth(
   if (!firebaseUid) {
     const bootstrapPassword = generateBootstrapPassword()
     const firebaseUser = await createUserWithEmailPassword({
-      email: normalizedEmail,
+      email: tenant.email,
       password: bootstrapPassword,
-      displayName: name,
+      displayName: tenant.name,
     })
     firebaseUid = firebaseUser.uid
     createdFirebaseUser = true
 
     try {
       const continueUrl = `${resolveAppOrigin(req)}/`
-      const resetLink = await generatePasswordResetLink(normalizedEmail, continueUrl)
-      await sendPasswordResetEmail({ to: normalizedEmail, link: resetLink })
+      const resetLink = await generatePasswordResetLink(tenant.email, continueUrl)
+      await sendPasswordResetEmail({ to: tenant.email, link: resetLink })
       passwordResetEmailSent = true
     } catch (error) {
       await deleteUserByUid(firebaseUid)
@@ -124,19 +111,7 @@ export const POST = withAuth(
         { _id: existingDeletedTenantByIdentity._id },
         {
           $set: {
-            name,
-            email: normalizedEmail,
-            phone,
-            tenantTypeId: normalizedTenantTypeId,
-            tenantIdNumber: normalizedTenantIdNumber,
-            houseId,
-            houseName,
-            parentName,
-            parentId,
-            parentAddress,
-            parentPhone,
-            guardianTypeId,
-            guardianIdNumber,
+            ...tenant,
             firebaseUid,
             isDeleted: false,
             updatedAt: new Date(),
@@ -148,19 +123,7 @@ export const POST = withAuth(
       return NextResponse.json(
         {
           id: existingDeletedTenantByIdentity._id.toString(),
-          name,
-          email: normalizedEmail,
-          phone,
-          tenantTypeId: normalizedTenantTypeId,
-          tenantIdNumber: normalizedTenantIdNumber,
-          houseId,
-          houseName,
-          parentName,
-          parentId,
-          parentAddress,
-          parentPhone,
-          guardianTypeId,
-          guardianIdNumber,
+          ...tenant,
           auth: {
             firebaseUserCreated: createdFirebaseUser,
             passwordResetEmailSent,
@@ -171,19 +134,7 @@ export const POST = withAuth(
     }
 
     const result = await col.insertOne({
-      name,
-      email: normalizedEmail,
-      phone,
-      tenantTypeId: normalizedTenantTypeId,
-      tenantIdNumber: normalizedTenantIdNumber,
-      houseId,
-      houseName,
-      parentName,
-      parentId,
-      parentAddress,
-      parentPhone,
-      guardianTypeId,
-      guardianIdNumber,
+      ...tenant,
       firebaseUid,
       isDeleted: false,
       createdAt: new Date(),
@@ -192,19 +143,7 @@ export const POST = withAuth(
     return NextResponse.json(
       {
         id: result.insertedId.toString(),
-        name,
-        email: normalizedEmail,
-        phone,
-        tenantTypeId: normalizedTenantTypeId,
-        tenantIdNumber: normalizedTenantIdNumber,
-        houseId,
-        houseName,
-        parentName,
-        parentId,
-        parentAddress,
-        parentPhone,
-        guardianTypeId,
-        guardianIdNumber,
+        ...tenant,
         auth: {
           firebaseUserCreated: createdFirebaseUser,
           passwordResetEmailSent,

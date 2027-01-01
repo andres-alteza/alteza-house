@@ -16,6 +16,9 @@ export function serializeTenant(doc: any): Tenant {
     parentPhone: doc.parentPhone ?? "",
     guardianTypeId: doc.guardianTypeId ?? "",
     guardianIdNumber: doc.guardianIdNumber ?? "",
+    guardianIdIssuePlace: doc.guardianIdIssuePlace ?? "",
+    guardianCity: doc.guardianCity ?? "",
+    guardianEmail: doc.guardianEmail ?? "",
   }
 }
 

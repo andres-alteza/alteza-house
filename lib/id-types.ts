@@ -17,6 +17,13 @@ export function idTypeCode(rawType: unknown) {
   return KNOWN_ID_TYPES.has(upper) ? upper : raw
 }
 
+/** Full Spanish name for legal text: "CC" is "Cédula de Ciudadanía". An unknown type is shown as stored. */
+export function idTypeLegalName(rawType: unknown) {
+  const code = idTypeCode(rawType)
+  const label = ID_TYPE_OPTIONS.find((option) => option.value === code)?.label ?? code
+  return label.replace(/ \([A-Z]+\)$/, "")
+}
+
 /** "TI 1234", or just the number when there is no type, or "sin documento" when the number is empty. */
 export function formatIdDocument(rawType: unknown, rawNumber: unknown) {
   const number = String(rawNumber ?? "").trim()

@@ -2,6 +2,25 @@ export interface House {
   id: string
   name: string
   address: string
+  neighborhood: string
+  city: string
+  servicesText: string
+  /** Shared areas inventory. `{{room_kitchen_text}}` is replaced by each room's kitchen text. */
+  commonInventoryText: string
+  commonInventoryItem2Text: string
+  prohibitCigaretteInClause15: boolean
+  guarantorUsesTenantName: boolean
+}
+
+export interface Room {
+  id: string
+  houseId: string
+  houseName: string
+  number: number
+  description: string
+  kitchenText: string
+  defaultMonthlyPrice: number | null
+  active: boolean
 }
 
 export interface Tenant {
@@ -19,6 +38,10 @@ export interface Tenant {
   parentPhone: string
   guardianTypeId: string
   guardianIdNumber: string
+  guardianIdIssuePlace?: string
+  guardianCity?: string
+  /** Blank means the contract uses the tenant's own email. */
+  guardianEmail?: string
 }
 
 export interface TenantAuthProvisioning {
@@ -40,6 +63,13 @@ export interface Contract {
   status: "ready_to_sign" | "signed" | "approved" | "finished"
   pdfUrl: string
   signedPdfUrl?: string
+  houseId?: string
+  houseName?: string
+  roomId?: string
+  roomNumber?: number
+  durationLabel?: string
+  signingDate?: string
+  generatedAt?: string
 }
 
 export interface PaymentProofAttachment {
@@ -75,18 +105,49 @@ export interface Settings {
   legalRepresentativeRole: string
   legalRepresentativeAddress: string
   legalRepresentativePhone: string
+  legalRepresentativeId: string
+  legalRepresentativeIdIssuePlace: string
+  legalRepresentativeCity: string
+  legalRepresentativeEmail: string
+  companyName: string
+  companyNit: string
+  bankName: string
+  bankAccountType: string
+  bankAccountNumber: string
 }
 
-export type CreateHouseInput = Pick<House, "name" | "address">
-export type UpdateHouseInput = Pick<House, "name" | "address">
+export type HouseInput = Omit<House, "id">
+export type RoomInput = Omit<Room, "id" | "houseName">
 
 export type CreateTenantInput = Omit<Tenant, "id">
 export type UpdateTenantInput = Omit<Tenant, "id">
 
 export type CreateContractInput = Pick<
   Contract,
-  "tenantId" | "tenantName" | "startDate" | "endDate" | "monthlyPrice"
+  "tenantId" | "tenantName" | "startDate" | "endDate" | "monthlyPrice" | "roomId"
 >
+
+export type GenerateContractInput = {
+  roomId: string
+  tenantId: string
+  startDate: string
+  endDate: string
+  monthlyPrice: number
+  durationLabel: string
+  signingDate: string
+  guardianIdIssuePlace?: string
+  guardianCity?: string
+  guardianEmail?: string
+  /** End the room's current approved contract the day before this one starts. */
+  endCurrentContract?: boolean
+}
+
+export type GenerateContractError = {
+  /** Position of the contract in the request. */
+  index: number
+  field: keyof GenerateContractInput
+  code: string
+}
 
 export type UpdateContractInput = Partial<
   Pick<

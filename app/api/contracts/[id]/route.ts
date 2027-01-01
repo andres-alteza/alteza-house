@@ -4,6 +4,7 @@ import { withAuth } from "@/lib/api-auth"
 import { parseObjectIdParam } from "@/lib/mongo-helpers"
 import { parseJson } from "@/lib/api-helpers"
 import { updateContractSchema } from "@/lib/schemas/contract"
+import { findContractOverlap, overlapResponse } from "@/lib/contract-overlap"
 import { serializeContract } from "@/lib/serializers/contract"
 import { contractPdfHttpError } from "@/lib/assert-contract-pdfs"
 import { verifyContractPdfsBeforeSave } from "@/lib/save-contract-pdfs"
@@ -23,23 +24,14 @@ export const PUT = withAuth(
     return NextResponse.json({ error: "Contract not found" }, { status: 404 })
   }
 
-  const tenantId = parsed.data.tenantId ?? existing.tenantId
-  const startDate = parsed.data.startDate ?? existing.startDate
-  const endDate = parsed.data.endDate ?? existing.endDate
-
-  const overlappingContract = await col.findOne({
-    tenantId,
-    _id: { $ne: idParsed.value },
-    status: { $in: ["ready_to_sign", "signed", "approved"] },
-    startDate: { $lte: endDate },
-    endDate: { $gte: startDate },
+  const overlap = await findContractOverlap({
+    tenantId: parsed.data.tenantId ?? existing.tenantId,
+    roomId: existing.roomId,
+    startDate: parsed.data.startDate ?? existing.startDate,
+    endDate: parsed.data.endDate ?? existing.endDate,
+    excludeId: idParsed.value,
   })
-  if (overlappingContract) {
-    return NextResponse.json(
-      { error: "Tenant already has an active contract in this period" },
-      { status: 409 }
-    )
-  }
+  if (overlap) return overlapResponse(overlap)
 
   const updateFields: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() }
   const contractId = existing._id.toString()

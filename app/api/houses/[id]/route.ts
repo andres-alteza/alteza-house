@@ -3,7 +3,8 @@ import { getCollection } from "@/lib/mongodb"
 import { withAuth } from "@/lib/api-auth"
 import { parseObjectIdParam } from "@/lib/mongo-helpers"
 import { parseJson } from "@/lib/api-helpers"
-import { updateHouseSchema } from "@/lib/schemas/house"
+import { houseSchema } from "@/lib/schemas/house"
+import { serializeHouse } from "@/lib/serializers/house"
 
 export const PUT = withAuth(
   async (req: NextRequest, _user, { params }: { params: Promise<{ id: string }> }) => {
@@ -11,17 +12,20 @@ export const PUT = withAuth(
   const idParsed = parseObjectIdParam(id)
   if ("error" in idParsed) return idParsed.error
 
-  const bodyParsed = await parseJson(req, updateHouseSchema)
+  const bodyParsed = await parseJson(req, houseSchema)
   if ("error" in bodyParsed) return bodyParsed.error
-  const { name, address } = bodyParsed.data
 
   const col = await getCollection("houses")
-  await col.updateOne(
+  const updated = await col.findOneAndUpdate(
     { _id: idParsed.value },
-    { $set: { name, address, updatedAt: new Date() } }
+    { $set: { ...bodyParsed.data, updatedAt: new Date() } },
+    { returnDocument: "after" }
   )
+  if (!updated) {
+    return NextResponse.json({ error: "House not found" }, { status: 404 })
+  }
 
-  return NextResponse.json({ id, name, address })
+  return NextResponse.json(serializeHouse(updated))
   },
   { adminOnly: true }
 )

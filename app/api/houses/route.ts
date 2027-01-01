@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getCollection } from "@/lib/mongodb"
 import { withAuth } from "@/lib/api-auth"
 import { parseJson } from "@/lib/api-helpers"
-import { createHouseSchema } from "@/lib/schemas/house"
+import { houseSchema } from "@/lib/schemas/house"
 import { serializeHouse } from "@/lib/serializers/house"
 
 export const GET = withAuth(async (_req: NextRequest) => {
@@ -14,25 +14,13 @@ export const GET = withAuth(async (_req: NextRequest) => {
 
 export const POST = withAuth(
   async (req: NextRequest) => {
-  const parsed = await parseJson(req, createHouseSchema)
+  const parsed = await parseJson(req, houseSchema)
   if ("error" in parsed) return parsed.error
-  const { name, address } = parsed.data
 
   const col = await getCollection("houses")
-  const result = await col.insertOne({
-    name,
-    address,
-    createdAt: new Date(),
-  })
+  const result = await col.insertOne({ ...parsed.data, createdAt: new Date() })
 
-  return NextResponse.json(
-    {
-      id: result.insertedId.toString(),
-      name,
-      address,
-    },
-    { status: 201 }
-  )
+  return NextResponse.json(serializeHouse({ _id: result.insertedId, ...parsed.data }), { status: 201 })
   },
   { adminOnly: true }
 )
