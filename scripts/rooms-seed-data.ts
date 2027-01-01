@@ -6,7 +6,6 @@ import type { HouseInput } from "@/lib/types"
  * (Casas and Habitaciones). No personal data here: this repo is public.
  */
 
-// PENDING CONFIRMATION (Q2): the older Canapro contract said "5, 7 y 8".
 const CANAPRO_ROOM_1_KITCHEN_ROOMS = "5, 6 y 8"
 
 type SeedRoom = {
