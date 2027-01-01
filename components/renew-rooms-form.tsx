@@ -123,7 +123,7 @@ export function RenewRoomsForm({ rooms, tenants, contracts, onGenerated, onCance
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/30 p-3">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_0.8fr_1fr]">
           <FormField id="renewHouse" label={t("rooms.house")}>
             <select id="renewHouse" value={houseId} onChange={(e) => setHouseId(e.target.value)} className={inputClass}>
               <option value="">{t("rooms.allHouses")}</option>

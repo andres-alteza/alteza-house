@@ -132,7 +132,13 @@ export function GenerateContractsModal({ roomId, onClose }: GenerateContractsMod
           : t("generate.title")
 
   return (
-    <Modal isOpen onClose={onClose} title={title} size={mode === "renew" && generated.length === 0 ? "xl" : "lg"}>
+    <Modal
+      key={title}
+      isOpen
+      onClose={onClose}
+      title={title}
+      size={mode === "renew" && generated.length === 0 ? "xl" : "lg"}
+    >
       {renderContent()}
     </Modal>
   )
