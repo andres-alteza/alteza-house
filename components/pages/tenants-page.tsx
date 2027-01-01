@@ -5,10 +5,10 @@ import useSWR from "swr"
 import { useI18n } from "@/lib/i18n-context"
 import { api } from "@/lib/api-client"
 import type { Tenant, House } from "@/lib/types"
-import { ID_TYPE_OPTIONS } from "@/lib/id-types"
 import { DataTable } from "@/components/data-table"
 import { PageHeader } from "@/components/page-header"
 import { Modal } from "@/components/modal"
+import { EMPTY_TENANT, TenantFormFields, type TenantFormValues } from "@/components/tenant-form-fields"
 import { Pencil, Save, X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -24,19 +24,7 @@ export function TenantsPage() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    tenantTypeId: "",
-    tenantIdNumber: "",
-    houseId: "",
-    parentName: "",
-    parentAddress: "",
-    parentPhone: "",
-    guardianTypeId: "",
-    guardianIdNumber: "",
-  })
+  const [formData, setFormData] = useState<TenantFormValues>(EMPTY_TENANT)
 
   const columns = [
     { key: "name", label: t("tenants.name") },
@@ -47,19 +35,7 @@ export function TenantsPage() {
 
   const openCreate = () => {
     setEditingTenant(null)
-    setFormData({
-      name: "",
-      email: "",
-      phone: "",
-      tenantTypeId: "",
-      tenantIdNumber: "",
-      houseId: houses[0]?.id || "",
-      parentName: "",
-      parentAddress: "",
-      parentPhone: "",
-      guardianTypeId: "",
-      guardianIdNumber: "",
-    })
+    setFormData({ ...EMPTY_TENANT, houseId: houses[0]?.id || "" })
     setIsModalOpen(true)
   }
 
@@ -77,6 +53,9 @@ export function TenantsPage() {
       parentPhone: tenant.parentPhone,
       guardianTypeId: tenant.guardianTypeId,
       guardianIdNumber: tenant.guardianIdNumber,
+      guardianIdIssuePlace: tenant.guardianIdIssuePlace ?? "",
+      guardianCity: tenant.guardianCity ?? "",
+      guardianEmail: tenant.guardianEmail ?? "",
     })
     setIsModalOpen(true)
   }
@@ -141,9 +120,6 @@ export function TenantsPage() {
     }
   }
 
-  const inputClass =
-    "rounded-lg border border-input bg-card px-4 py-2.5 text-sm text-card-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -177,177 +153,7 @@ export function TenantsPage() {
           }}
           className="flex flex-col gap-4"
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="tenantName" className="text-sm font-medium text-card-foreground">
-                {t("tenants.name")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="tenantName"
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="tenantEmail" className="text-sm font-medium text-card-foreground">
-                {t("tenants.email")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="tenantEmail"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="tenantPhone" className="text-sm font-medium text-card-foreground">
-                {t("tenants.phone")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="tenantPhone"
-                type="text"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="tenantHouse" className="text-sm font-medium text-card-foreground">
-                {t("tenants.house")} <span className="text-destructive">*</span>
-              </label>
-              <select
-                id="tenantHouse"
-                value={formData.houseId}
-                onChange={(e) => setFormData({ ...formData, houseId: e.target.value })}
-                required
-                className={inputClass}
-              >
-                <option value="">--</option>
-                {houses.map((house) => (
-                  <option key={house.id} value={house.id}>
-                    {house.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-span-full grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="tenantTypeId" className="text-sm font-medium text-card-foreground">
-                  {t("tenants.tenantTypeId")} <span className="text-destructive">*</span>
-                </label>
-                <select
-                  id="tenantTypeId"
-                  value={formData.tenantTypeId}
-                  onChange={(e) => setFormData({ ...formData, tenantTypeId: e.target.value })}
-                  required
-                  className={inputClass}
-                >
-                  <option value="">--</option>
-                  {ID_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="tenantIdNumber" className="text-sm font-medium text-card-foreground">
-                  {t("tenants.tenantIdNumber")} <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="tenantIdNumber"
-                  type="text"
-                  value={formData.tenantIdNumber}
-                  onChange={(e) => setFormData({ ...formData, tenantIdNumber: e.target.value })}
-                  required
-                  className={inputClass}
-                />
-              </div>
-            </div>
-          </div>
-
-          <hr className="border-border" />
-          <h3 className="text-sm font-bold text-card-foreground">{t("tenants.guardianInfo")}</h3>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="parentName" className="text-sm font-medium text-card-foreground">
-                {t("tenants.parentName")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="parentName"
-                type="text"
-                value={formData.parentName}
-                onChange={(e) => setFormData({ ...formData, parentName: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="parentAddress" className="text-sm font-medium text-card-foreground">
-                {t("tenants.parentAddress")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="parentAddress"
-                type="text"
-                value={formData.parentAddress}
-                onChange={(e) => setFormData({ ...formData, parentAddress: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="guardianTypeId" className="text-sm font-medium text-card-foreground">
-                {t("tenants.guardianTypeId")} <span className="text-destructive">*</span>
-              </label>
-              <select
-                id="guardianTypeId"
-                value={formData.guardianTypeId}
-                onChange={(e) => setFormData({ ...formData, guardianTypeId: e.target.value })}
-                required
-                className={inputClass}
-              >
-                <option value="">--</option>
-                {ID_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="guardianIdNumber" className="text-sm font-medium text-card-foreground">
-                {t("tenants.guardianIdNumber")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="guardianIdNumber"
-                type="text"
-                value={formData.guardianIdNumber}
-                onChange={(e) => setFormData({ ...formData, guardianIdNumber: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="parentPhone" className="text-sm font-medium text-card-foreground">
-                {t("tenants.parentPhone")} <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="parentPhone"
-                type="text"
-                value={formData.parentPhone}
-                onChange={(e) => setFormData({ ...formData, parentPhone: e.target.value })}
-                required
-                className={inputClass}
-              />
-            </div>
-          </div>
+          <TenantFormFields values={formData} onChange={setFormData} houses={houses} />
 
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
@@ -397,6 +203,9 @@ export function TenantsPage() {
                   <InfoField label={t("tenants.parentPhone")} value={selectedTenant.parentPhone} />
                   <InfoField label={t("tenants.guardianTypeId")} value={selectedTenant.guardianTypeId} />
                   <InfoField label={t("tenants.guardianIdNumber")} value={selectedTenant.guardianIdNumber} />
+                  <InfoField label={t("tenants.guardianIdIssuePlace")} value={selectedTenant.guardianIdIssuePlace ?? ""} />
+                  <InfoField label={t("tenants.guardianCity")} value={selectedTenant.guardianCity ?? ""} />
+                  <InfoField label={t("tenants.guardianEmail")} value={selectedTenant.guardianEmail ?? ""} />
                 </div>
               </div>
             </div>

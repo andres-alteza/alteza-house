@@ -18,6 +18,10 @@ const HousesPage = dynamic(
   () => import("@/components/pages/houses-page").then((mod) => mod.HousesPage),
   { loading: PageLoading }
 )
+const RoomsPage = dynamic(
+  () => import("@/components/pages/rooms-page").then((mod) => mod.RoomsPage),
+  { loading: PageLoading }
+)
 const TenantsPage = dynamic(
   () => import("@/components/pages/tenants-page").then((mod) => mod.TenantsPage),
   { loading: PageLoading }
@@ -46,6 +50,7 @@ const SettingsPage = dynamic(
 const PAGE_IDS = [
   "dashboard",
   "houses",
+  "rooms",
   "tenants",
   "contracts",
   "payments",
@@ -112,6 +117,8 @@ export function AppShell() {
         return <DashboardPage />
       case "houses":
         return <HousesPage />
+      case "rooms":
+        return <RoomsPage />
       case "tenants":
         return <TenantsPage />
       case "contracts":

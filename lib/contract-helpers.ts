@@ -1,4 +1,5 @@
 import { firstOwedMonth, monthIndex, parseYearMonth } from "@/lib/payment-periods"
+import type { Contract } from "@/lib/types"
 
 const CONTRACT_MONTHS = 6
 
@@ -23,4 +24,11 @@ export function suggestDurationLabel(startDate: string, endDate: string) {
   const months = monthIndex(last) - monthIndex(first) + 1
   if (months < 1) return ""
   return months === 1 ? "1 mes" : `${months} meses`
+}
+
+/** The contract that says who lives in the room now: the latest one that is not finished. */
+export function currentRoomContract(contracts: Contract[], roomId: string) {
+  return contracts
+    .filter((contract) => contract.roomId === roomId && contract.status !== "finished")
+    .sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
 }

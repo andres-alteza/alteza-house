@@ -57,6 +57,7 @@ export function Sidebar({
       adminOnly: true,
       children: [
         { id: "houses", label: t("nav.houses") },
+        { id: "rooms", label: t("nav.rooms") },
         { id: "tenants", label: t("nav.tenants") },
       ],
     },

@@ -4,12 +4,25 @@ import { useState } from "react"
 import useSWR from "swr"
 import { useI18n } from "@/lib/i18n-context"
 import { api } from "@/lib/api-client"
-import type { House } from "@/lib/types"
+import type { House, HouseInput } from "@/lib/types"
 import { DataTable } from "@/components/data-table"
 import { PageHeader } from "@/components/page-header"
 import { Modal } from "@/components/modal"
+import { FormField, inputClass } from "@/components/form-field"
 import { Save, X } from "lucide-react"
 import { toast } from "sonner"
+
+const EMPTY_HOUSE: HouseInput = {
+  name: "",
+  address: "",
+  neighborhood: "",
+  city: "",
+  servicesText: "",
+  commonInventoryText: "",
+  commonInventoryItem2Text: "",
+  prohibitCigaretteInClause15: false,
+  guarantorUsesTenantName: false,
+}
 
 export function HousesPage() {
   const { t } = useI18n()
@@ -17,8 +30,7 @@ export function HousesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingHouse, setEditingHouse] = useState<House | null>(null)
   const [housePendingDelete, setHousePendingDelete] = useState<House | null>(null)
-  const [formName, setFormName] = useState("")
-  const [formAddress, setFormAddress] = useState("")
+  const [formData, setFormData] = useState<HouseInput>(EMPTY_HOUSE)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -29,15 +41,14 @@ export function HousesPage() {
 
   const openCreate = () => {
     setEditingHouse(null)
-    setFormName("")
-    setFormAddress("")
+    setFormData(EMPTY_HOUSE)
     setIsModalOpen(true)
   }
 
   const openEdit = (house: House) => {
+    const { id: _id, ...fields } = house
     setEditingHouse(house)
-    setFormName(house.name)
-    setFormAddress(house.address)
+    setFormData(fields)
     setIsModalOpen(true)
   }
 
@@ -46,9 +57,9 @@ export function HousesPage() {
     try {
       const successMessage = editingHouse ? t("houses.updatedSuccess") : t("houses.createdSuccess")
       if (editingHouse) {
-        await api.updateHouse(editingHouse.id, { name: formName, address: formAddress })
+        await api.updateHouse(editingHouse.id, formData)
       } else {
-        await api.createHouse({ name: formName, address: formAddress })
+        await api.createHouse(formData)
       }
       await mutate()
       setIsModalOpen(false)
@@ -106,6 +117,7 @@ export function HousesPage() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingHouse ? t("houses.editTitle") : t("houses.createTitle")}
+        size="lg"
       >
         <form
           onSubmit={(e) => {
@@ -114,32 +126,61 @@ export function HousesPage() {
           }}
           className="flex flex-col gap-4"
         >
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="houseName" className="text-sm font-medium text-card-foreground">
-              {t("houses.name")} <span className="text-destructive">*</span>
-            </label>
-            <input
-              id="houseName"
-              type="text"
-              value={formName}
-              onChange={(e) => setFormName(e.target.value)}
-              required
-              className="rounded-lg border border-input bg-card px-4 py-2.5 text-sm text-card-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {(["name", "address", "neighborhood", "city"] as const).map((key) => (
+              <FormField key={key} id={`house-${key}`} label={t(`houses.${key}`)} required={key === "name" || key === "address"}>
+                <input
+                  id={`house-${key}`}
+                  type="text"
+                  value={formData[key]}
+                  onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+                  required={key === "name" || key === "address"}
+                  className={inputClass}
+                />
+              </FormField>
+            ))}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="houseAddress" className="text-sm font-medium text-card-foreground">
-              {t("houses.address")} <span className="text-destructive">*</span>
-            </label>
+
+          <hr className="border-border" />
+          <h3 className="text-sm font-bold text-card-foreground">{t("houses.contractText")}</h3>
+          <FormField id="house-services" label={t("houses.servicesText")}>
             <input
-              id="houseAddress"
+              id="house-services"
               type="text"
-              value={formAddress}
-              onChange={(e) => setFormAddress(e.target.value)}
-              required
-              className="rounded-lg border border-input bg-card px-4 py-2.5 text-sm text-card-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+              value={formData.servicesText}
+              onChange={(e) => setFormData({ ...formData, servicesText: e.target.value })}
+              className={inputClass}
             />
-          </div>
+          </FormField>
+          <FormField id="house-inventory" label={t("houses.commonInventoryText")} hint={t("houses.commonInventoryHint")}>
+            <textarea
+              id="house-inventory"
+              rows={8}
+              value={formData.commonInventoryText}
+              onChange={(e) => setFormData({ ...formData, commonInventoryText: e.target.value })}
+              className={inputClass}
+            />
+          </FormField>
+          <FormField id="house-inventory-2" label={t("houses.commonInventoryItem2Text")}>
+            <textarea
+              id="house-inventory-2"
+              rows={3}
+              value={formData.commonInventoryItem2Text}
+              onChange={(e) => setFormData({ ...formData, commonInventoryItem2Text: e.target.value })}
+              className={inputClass}
+            />
+          </FormField>
+          {(["prohibitCigaretteInClause15", "guarantorUsesTenantName"] as const).map((key) => (
+            <label key={key} className="flex items-center gap-2 text-sm text-card-foreground">
+              <input
+                type="checkbox"
+                checked={formData[key]}
+                onChange={(e) => setFormData({ ...formData, [key]: e.target.checked })}
+                className="h-4 w-4 shrink-0 accent-primary"
+              />
+              {t(`houses.${key}`)}
+            </label>
+          ))}
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <button
               type="button"

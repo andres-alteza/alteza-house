@@ -60,7 +60,7 @@ export const POST = withAuth(
   })
   if (existingActiveTenantByIdentity) {
     return NextResponse.json(
-      { error: "There is already a tenant with this ID type and ID number." },
+      { error: "There is already a tenant with this ID type and ID number.", code: "duplicate_id" },
       { status: 409 }
     )
   }
@@ -76,7 +76,10 @@ export const POST = withAuth(
     isDeleted: { $ne: true },
   })
   if (existingActiveTenantByEmail) {
-    return NextResponse.json({ error: "There is already a tenant with this email." }, { status: 409 })
+    return NextResponse.json(
+      { error: "There is already a tenant with this email.", code: "duplicate_email" },
+      { status: 409 }
+    )
   }
 
   const existingFirebaseUser = await getUserByEmail(tenant.email)

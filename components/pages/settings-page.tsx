@@ -4,25 +4,28 @@ import { useState } from "react"
 import useSWR from "swr"
 import { useI18n } from "@/lib/i18n-context"
 import { api } from "@/lib/api-client"
+import { DEFAULT_SETTINGS } from "@/lib/default-settings"
 import type { Settings } from "@/lib/types"
+import { FormField, inputClass } from "@/components/form-field"
 import { Save, X, Plus } from "lucide-react"
 import { toast } from "sonner"
 
-const defaultSettings: Settings = {
-  adminEmails: ["andres@alteza.pro", "angela@alteza.pro"],
-  enableNotifications: true,
-  notificationEmails: [],
-  paymentDueDate: 5,
-  legalRepresentativeName: "Andres Jose Sebastian Rincon Gonzalez",
-  legalRepresentativeRole: "Representante legal Alteza Enterprise SAS",
-  legalRepresentativeAddress: "Dg 67 N 1a - 74 Apto 406 Torre B2",
-  legalRepresentativePhone: "300 789 4833",
-}
+const CONTRACT_SETTINGS = [
+  "legalRepresentativeId",
+  "legalRepresentativeIdIssuePlace",
+  "legalRepresentativeCity",
+  "legalRepresentativeEmail",
+  "companyName",
+  "companyNit",
+  "bankName",
+  "bankAccountType",
+  "bankAccountNumber",
+] as const
 
 export function SettingsPage() {
   const { t } = useI18n()
   const { data: serverSettings, mutate } = useSWR<Settings>("settings", api.getSettings)
-  const settings = serverSettings || defaultSettings
+  const settings = serverSettings || DEFAULT_SETTINGS
   const [localSettings, setLocalSettings] = useState<Settings | null>(null)
   const [newEmail, setNewEmail] = useState("")
   const [newNotificationEmail, setNewNotificationEmail] = useState("")
@@ -30,9 +33,6 @@ export function SettingsPage() {
 
   // Use local state if user has made changes, otherwise use server
   const currentSettings = localSettings || settings
-
-  const inputClass =
-    "rounded-lg border border-input bg-card px-4 py-2.5 text-sm text-card-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
 
   const updateLocal = (updates: Partial<Settings>) => {
     setLocalSettings({ ...currentSettings, ...updates })
@@ -329,8 +329,26 @@ export function SettingsPage() {
             {renderSaveButton()}
           </div>
         </div>
-      </div>
 
+        {/* Landlord data printed on generated contracts */}
+        <div className="rounded-xl border border-border bg-card p-5">
+          <h2 className="mb-4 text-base font-bold text-card-foreground">{t("settings.contractData")}</h2>
+          <div className="flex flex-col gap-4">
+            {CONTRACT_SETTINGS.map((key) => (
+              <FormField key={key} id={key} label={t(`settings.${key}`)} required>
+                <input
+                  id={key}
+                  type="text"
+                  value={currentSettings[key]}
+                  onChange={(e) => updateLocal({ [key]: e.target.value })}
+                  className={inputClass}
+                />
+              </FormField>
+            ))}
+            {renderSaveButton()}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
