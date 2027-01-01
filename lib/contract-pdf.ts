@@ -7,7 +7,7 @@ import { createPdfTextSanitizer, wrapText } from "@/lib/report-format"
 const PAGE = { width: 612, height: 792, margin: 60 }
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2
 const BODY = { size: 10, line: 14 }
-const TABLE = { size: 9.5, line: 13, padding: 5, labelWidth: 190 }
+const TABLE = { size: 9.5, line: 13, padding: 5, labelWidth: 235 }
 const SIGNATURE = { columnGap: 24, size: 9.5, line: 13, imageWidth: 112, imageHeight: 62, fingerprint: 72 }
 const INK = rgb(0.1, 0.1, 0.1)
 const LINE = rgb(0.72, 0.72, 0.72)
